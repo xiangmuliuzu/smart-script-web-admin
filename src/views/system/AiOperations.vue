@@ -288,6 +288,130 @@
           </template>
         </el-dialog>
       </el-tab-pane>
+
+      <!-- ==================== Tab 3：提示词配置 ==================== -->
+      <el-tab-pane label="提示词配置" name="prompt">
+        <div class="tab-head">
+          <span class="toolbar-tip">
+            这里改的是调用 AI 时真正发出去的提示词，保存即生效（无需重启）。
+            带「结构锁定」的条目与后端解析强绑定，只建议改措辞；<code>{{变量}}</code> 会被系统数据替换，不能删。
+          </span>
+        </div>
+        <el-card shadow="never">
+          <div class="toolbar">
+            <el-input
+              v-model="promptQuery.promptKey"
+              placeholder="编码 / 名称关键词"
+              clearable
+              style="width: 220px"
+              @keyup.enter="fetchPromptList"
+            />
+            <el-select v-model="promptQuery.capability" placeholder="能力分组" clearable style="width: 150px">
+              <el-option v-for="g in capabilityOptions" :key="g.value" :label="g.label" :value="g.value" />
+            </el-select>
+            <el-select v-model="promptQuery.status" placeholder="状态" clearable style="width: 120px">
+              <el-option label="启用" value="0" />
+              <el-option label="停用" value="1" />
+            </el-select>
+            <el-button type="primary" class="black-button" @click="fetchPromptList">查询</el-button>
+          </div>
+
+          <el-table :data="promptList" v-loading="promptLoading" style="width: 100%" class="table-margin">
+            <el-table-column label="提示词名称" min-width="200">
+              <template #default="{ row }">
+                {{ row.promptName }}
+                <el-tag v-if="row.locked === '1'" size="small" type="warning" class="lock-tag">结构锁定</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="promptKey" label="编码" min-width="160" show-overflow-tooltip />
+            <el-table-column label="分组" width="110">
+              <template #default="{ row }">{{ capabilityLabel(row.capability) }}</template>
+            </el-table-column>
+            <el-table-column label="位置" width="90">
+              <template #default="{ row }">{{ row.scene === 'user' ? '用户消息' : 'System' }}</template>
+            </el-table-column>
+            <el-table-column label="占位符" min-width="150">
+              <template #default="{ row }">
+                <span v-if="!row.variables" class="muted">无</span>
+                <span v-else class="var-text"> {{ formatVars(row.variables) }} </span>
+              </template>
+            </el-table-column>
+            <el-table-column label="字数" width="90">
+              <template #default="{ row }">{{ row.contentLength || 0 }}</template>
+            </el-table-column>
+            <el-table-column label="状态" width="90">
+              <template #default="{ row }">
+                <el-tag :type="row.status === '0' ? 'success' : 'info'" size="small">
+                  {{ row.status === '0' ? '启用' : '停用' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="更新时间" width="170">
+              <template #default="{ row }">{{ row.updateTime || '-' }}</template>
+            </el-table-column>
+            <el-table-column label="操作" width="270" fixed="right">
+              <template #default="{ row }">
+                <el-button size="small" @click="openPromptPreview(row)">预览</el-button>
+                <el-button size="small" @click="openPromptEdit(row)">编辑</el-button>
+                <el-button size="small" @click="resetPrompt(row)">恢复默认</el-button>
+                <el-button size="small" @click="togglePromptStatus(row)">
+                  {{ row.status === '0' ? '停用' : '启用' }}
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+
+          <div class="pagination-row">
+            <el-pagination
+              v-model:current-page="promptQuery.pageNum"
+              v-model:page-size="promptQuery.pageSize"
+              :total="promptTotal"
+              :page-sizes="[10, 20, 50]"
+              layout="total, sizes, prev, pager, next"
+              @size-change="fetchPromptList"
+              @current-change="fetchPromptList"
+            />
+          </div>
+        </el-card>
+
+        <!-- 编辑提示词 -->
+        <el-dialog
+          v-model="promptDialogVisible"
+          :title="`编辑提示词 · ${promptForm.promptName}`"
+          width="780px"
+          destroy-on-close
+        >
+          <div class="prompt-meta">
+            <el-tag size="small" type="info">{{ promptForm.promptKey }}</el-tag>
+            <el-tag size="small">{{ capabilityLabel(promptForm.capability) }}</el-tag>
+            <el-tag v-if="promptForm.locked === '1'" size="small" type="warning">结构锁定：只能改措辞</el-tag>
+          </div>
+          <el-input
+            v-model="promptForm.content"
+            type="textarea"
+            :autosize="{ minRows: 16, maxRows: 26 }"
+            resize="vertical"
+          />
+          <div class="file-hint">
+            <span v-if="promptForm.variables">
+              可用占位符：<code v-for="v in splitVars(promptForm.variables)" :key="v" class="var-chip">{{ varChip(v) }}</code>
+              保存时会校验这些占位符仍在，否则拒绝保存。
+            </span>
+            <span v-else>本条没有占位符，可自由改写。</span>
+          </div>
+          <div class="prompt-count">{{ (promptForm.content || '').length }} 字（上限 20000）</div>
+          <template #footer>
+            <el-button @click="resetPrompt(promptForm, true)">恢复默认</el-button>
+            <el-button @click="promptDialogVisible = false">取消</el-button>
+            <el-button type="primary" class="black-button" :loading="promptSaving" @click="savePrompt">保存</el-button>
+          </template>
+        </el-dialog>
+
+        <!-- 预览提示词 -->
+        <el-dialog v-model="promptPreviewVisible" :title="`预览 · ${promptPreviewTitle}`" width="700px" destroy-on-close>
+          <pre class="detail-content">{{ promptPreview }}</pre>
+        </el-dialog>
+      </el-tab-pane>
     </el-tabs>
   </div>
 </template>
@@ -808,9 +932,183 @@ async function handleChannelDelete(row) {
   fetchChannelList()
 }
 
+/* ==================== 提示词配置 ==================== */
+const PROMPT_BASE = '/api/v1/admin/content/ai-prompt'
+
+const capabilityOptions = [
+  { value: 'write', label: '写作' },
+  { value: 'polish', label: '润色' },
+  { value: 'outline', label: '大纲 / 事件卡' },
+  { value: 'storyboard', label: '分镜' },
+  { value: 'batch', label: '批量生成' },
+  { value: 'summary', label: '摘要 / 台账' },
+  { value: 'chapter', label: '章节资料' },
+  { value: 'blueprint', label: '起稿 / 设定' },
+  { value: 'review', label: '审核 / 验收' },
+  { value: 'agent', label: '选本智能体' }
+]
+
+function capabilityLabel(value) {
+  const item = capabilityOptions.find((x) => x.value === value)
+  return item ? item.label : (value || '-')
+}
+
+function splitVars(variables) {
+  return (variables || '').split(',').map((x) => x.trim()).filter(Boolean)
+}
+
+function varChip(name) {
+  return '{{' + name + '}}'
+}
+
+function formatVars(variables) {
+  return splitVars(variables).map((v) => '{{' + v + '}}').join(' ')
+}
+
+const promptLoading = ref(false)
+const promptList = ref([])
+const promptTotal = ref(0)
+const promptQuery = reactive({ promptKey: '', capability: '', status: '', pageNum: 1, pageSize: 10 })
+
+const promptDialogVisible = ref(false)
+const promptSaving = ref(false)
+const promptForm = reactive({
+  promptId: null, promptKey: '', promptName: '', capability: '', scene: 'system',
+  locked: '0', variables: '', content: ''
+})
+
+const promptPreviewVisible = ref(false)
+const promptPreview = ref('')
+const promptPreviewTitle = ref('')
+
+async function fetchPromptList() {
+  promptLoading.value = true
+  try {
+    const params = new URLSearchParams({ pageNum: promptQuery.pageNum, pageSize: promptQuery.pageSize })
+    if (promptQuery.promptKey) params.set('promptKey', promptQuery.promptKey)
+    if (promptQuery.capability !== '') params.set('capability', promptQuery.capability)
+    if (promptQuery.status !== '') params.set('status', promptQuery.status)
+    const resp = await adminFetch(`${PROMPT_BASE}/list?${params.toString()}`)
+    const json = await resp.json()
+    if (json.code !== 200) {
+      ElMessage.error(json.msg || '加载失败')
+      return
+    }
+    promptList.value = json.rows || []
+    promptTotal.value = json.total || 0
+  } finally {
+    promptLoading.value = false
+  }
+}
+
+/** 拉详情：列表不返回正文，预览/编辑都要先取 */
+async function fetchPromptDetail(promptId) {
+  const resp = await adminFetch(`${PROMPT_BASE}/${promptId}`)
+  const json = await resp.json()
+  if (json.code !== 200 || !json.data) {
+    ElMessage.error(json.msg || '读取提示词失败')
+    return null
+  }
+  return json.data
+}
+
+async function openPromptPreview(row) {
+  const data = await fetchPromptDetail(row.promptId)
+  if (!data) return
+  promptPreviewTitle.value = data.promptName
+  promptPreview.value = data.content || ''
+  promptPreviewVisible.value = true
+}
+
+async function openPromptEdit(row) {
+  const data = await fetchPromptDetail(row.promptId)
+  if (!data) return
+  promptForm.promptId = data.promptId
+  promptForm.promptKey = data.promptKey
+  promptForm.promptName = data.promptName
+  promptForm.capability = data.capability
+  promptForm.scene = data.scene
+  promptForm.locked = data.locked
+  promptForm.variables = data.variables || ''
+  promptForm.content = data.content || ''
+  promptDialogVisible.value = true
+}
+
+async function savePrompt() {
+  if (!promptForm.content || !promptForm.content.trim()) {
+    ElMessage.error('提示词内容不能为空')
+    return
+  }
+  promptSaving.value = true
+  try {
+    const resp = await adminFetch(`${PROMPT_BASE}/${promptForm.promptId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ content: promptForm.content })
+    })
+    const json = await resp.json()
+    if (json.code !== 200) {
+      ElMessage.error(json.msg || '保存失败')
+      return
+    }
+    ElMessage.success('已保存，下一次 AI 调用即生效')
+    promptDialogVisible.value = false
+    fetchPromptList()
+  } finally {
+    promptSaving.value = false
+  }
+}
+
+/** 恢复默认：编辑弹窗内恢复只回填内容不落库；列表按钮直接落库 */
+async function resetPrompt(row, fromDialog = false) {
+  try {
+    await ElMessageBox.confirm(
+      `确定把「${row.promptName}」恢复为内置默认吗？当前修改会被覆盖。`,
+      '恢复默认',
+      { type: 'warning' }
+    )
+  } catch {
+    return
+  }
+  if (fromDialog) {
+    const data = await fetchPromptDetail(row.promptId)
+    if (data) promptForm.content = data.defaultContent || ''
+    ElMessage.info('已填入默认内容，点「保存」后生效')
+    return
+  }
+  const resp = await adminFetch(`${PROMPT_BASE}/${row.promptId}/reset`, { method: 'POST' })
+  const json = await resp.json()
+  if (json.code !== 200) {
+    ElMessage.error(json.msg || '恢复失败')
+    return
+  }
+  ElMessage.success('已恢复默认')
+  fetchPromptList()
+}
+
+async function togglePromptStatus(row) {
+  const next = row.status === '0' ? '1' : '0'
+  try {
+    await ElMessageBox.confirm(
+      next === '1' ? '停用后该条目回落内置默认文案，确定停用吗？' : '确定启用该提示词吗？',
+      '提示'
+    )
+  } catch {
+    return
+  }
+  const resp = await adminFetch(`${PROMPT_BASE}/${row.promptId}/status?status=${next}`, { method: 'PUT' })
+  const json = await resp.json()
+  if (json.code !== 200) {
+    ElMessage.error(json.msg || '操作失败')
+    return
+  }
+  ElMessage.success('操作成功')
+  fetchPromptList()
+}
+
 onMounted(() => {
   fetchList()
   fetchChannelList()
+  fetchPromptList()
 })
 </script>
 
@@ -845,4 +1143,14 @@ onMounted(() => {
   font-size: 13px; color: #303133; line-height: 1.7;
 }
 .model-tag { margin-right: 6px; margin-bottom: 4px; }
+.lock-tag { margin-left: 6px; }
+.muted { color: #a8abb2; }
+.var-text { color: #606266; font-size: 12px; font-family: Consolas, monospace; word-break: break-all; }
+.var-chip {
+  display: inline-block; padding: 1px 6px; margin-left: 6px;
+  background: #f2f3f5; border-radius: 4px; color: #606266;
+  font-size: 12px; font-family: Consolas, monospace;
+}
+.prompt-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.prompt-count { color: #a8abb2; font-size: 12px; text-align: right; margin-top: 4px; }
 </style>
