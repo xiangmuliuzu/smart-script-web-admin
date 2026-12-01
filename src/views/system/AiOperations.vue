@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="ai-skill-container">
     <div class="page-header">
       <h2 class="page-title">ai创作skill和模型配置</h2>
@@ -412,11 +412,15 @@
           <pre class="detail-content">{{ promptPreview }}</pre>
         </el-dialog>
       </el-tab-pane>
+      <el-tab-pane label="图库" name="gallery" lazy>
+        <AiGallery />
+      </el-tab-pane>
     </el-tabs>
   </div>
 </template>
 
 <script setup>
+import AiGallery from './AiGallery.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import adminFetch from '@/utils/adminFetch'

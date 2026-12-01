@@ -1,0 +1,298 @@
+<template>
+  <div class="gallery-head">
+    <el-button :disabled="!selected.length" @click="openBatchEdit">批量编辑（{{ selected.length }}）</el-button>
+    <el-button type="primary" class="black-button" @click="openAdd">上传图片</el-button>
+  </div>
+  <el-card shadow="never">
+    <div class="gallery-toolbar">
+      <el-input v-model="query.name" placeholder="图片名称" clearable @keyup.enter="search" />
+      <el-select v-model="query.type" placeholder="图片类型" clearable>
+        <el-option label="人物三视图" value="character" />
+        <el-option label="其他图片" value="other" />
+      </el-select>
+      <el-select v-model="query.style" placeholder="图片风格" clearable>
+        <el-option v-for="item in styles" :key="item.value" :label="item.label" :value="item.value" />
+        <el-option label="未分类" value="unclassified" />
+      </el-select>
+      <el-button type="primary" class="black-button" @click="search">查询</el-button>
+    </div>
+    <el-table v-loading="loading" :data="list" style="width: 100%" @selection-change="selected = $event">
+      <el-table-column type="selection" width="55" />
+      <el-table-column label="图片" width="110">
+        <template #default="{ row }">
+          <el-image class="thumbnail" :src="mediaUrl(row.imageUrl)" :preview-src-list="[mediaUrl(row.imageUrl)]" preview-teleported fit="cover" />
+        </template>
+      </el-table-column>
+      <el-table-column prop="name" label="图片名称" min-width="160" show-overflow-tooltip />
+      <el-table-column label="类型" width="150">
+        <template #default="{ row }">{{ row.type === 'character' ? '人物三视图' : '其他图片' }}</template>
+      </el-table-column>
+      <el-table-column label="风格" width="150">
+        <template #default="{ row }">{{ styleLabel(row.style) }}</template>
+      </el-table-column>
+      <el-table-column prop="createTime" label="创建时间" min-width="170" />
+      <el-table-column label="操作" width="180">
+        <template #default="{ row }">
+          <el-button size="small" @click="openEdit(row)">编辑</el-button>
+          <el-button size="small" type="danger" @click="remove(row)">删除</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+    <div class="gallery-pagination">
+      <el-pagination v-model:current-page="query.pageNum" v-model:page-size="query.pageSize"
+        :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
+        @size-change="load" @current-change="load" />
+    </div>
+  </el-card>
+
+  <el-dialog v-model="dialogVisible" :title="form.id ? '编辑图片' : '上传图片'" width="520px" destroy-on-close :close-on-click-modal="!saving" :show-close="!saving" :close-on-press-escape="!saving">
+    <el-form label-width="90px" :disabled="saving">
+      <el-form-item v-if="form.id" label="图片名称" required>
+        <el-input v-model="form.name" maxlength="100" show-word-limit />
+      </el-form-item>
+      <el-form-item label="图片类型" required>
+        <el-select v-model="form.type" :disabled="!form.id && form.files.some(item => item.status !== 'pending')">
+          <el-option label="人物三视图" value="character" />
+          <el-option label="其他图片" value="other" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="图片风格" :required="!form.id">
+        <el-select v-model="form.style" placeholder="请选择图片风格" clearable :disabled="!form.id && form.files.some(item => item.status !== 'pending')">
+          <el-option v-for="item in styles" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
+      </el-form-item>
+      <el-form-item v-if="!form.id" label="图片文件" required>
+        <input type="file" accept="image/jpeg,image/png,image/gif,image/bmp" multiple :disabled="saving || form.files.some(item => item.status !== 'pending')" @change="selectFile" />
+        <div class="gallery-hint">已选择 {{ form.files.length }} 张图片。支持 JPG、PNG、GIF、BMP，每张最大 5 MB。人物三视图请上传包含三视图的图片。</div>
+        <div v-for="item in form.files" :key="item.id" class="upload-item">
+          <div class="upload-filename">{{ item.file.name }}</div>
+          <el-input v-model="item.name" maxlength="100" show-word-limit :disabled="saving || item.status === 'success' || item.status === 'unknown'" placeholder="图片名称" />
+          <div class="gallery-hint" role="status">{{ uploadStatus(item) }}</div>
+        </div>
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button :disabled="saving" @click="dialogVisible = false">{{ !form.id && form.files.some(item => item.status !== 'pending') ? '关闭' : '取消' }}</el-button>
+      <el-button type="primary" class="black-button" :loading="saving" :disabled="!form.id && form.files.length > 0 && !form.files.some(item => item.status === 'pending' || item.status === 'failed')" @click="save">{{ !form.id && form.files.some(item => item.status === 'failed') ? '重试失败项' : '保存' }}</el-button>
+    </template>
+  </el-dialog>
+  <el-dialog v-model="batchVisible" title="批量编辑" width="520px" :close-on-click-modal="!saving" :show-close="!saving" :close-on-press-escape="!saving">
+    <el-form label-width="90px" :disabled="saving">
+      <div class="gallery-hint">已选择当前页 {{ selected.length }} 张图片；未选择的字段保持不变。</div>
+      <el-form-item label="图片类型">
+        <el-select v-model="batchForm.type" placeholder="保持不变" clearable>
+          <el-option label="人物三视图" value="character" />
+          <el-option label="其他图片" value="other" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="图片风格">
+        <el-select v-model="batchForm.style" placeholder="保持不变" clearable>
+          <el-option v-for="item in styles" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button :disabled="saving" @click="batchVisible = false">取消</el-button>
+      <el-button type="primary" class="black-button" :loading="saving" @click="saveBatch">保存</el-button>
+    </template>
+  </el-dialog>
+</template>
+
+<script setup>
+import { onMounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import adminFetch from '@/utils/adminFetch'
+
+const BASE = '/api/v1/admin/content/gallery'
+const styles = [
+  { value: '2d', label: '2D风' },
+  { value: '3d_anime', label: '3D 动漫风' },
+  { value: 'photorealistic', label: '超写实风' },
+  { value: 'semi_realistic', label: '半写实风' }
+]
+const query = reactive({ name: '', type: '', style: '', pageNum: 1, pageSize: 10 })
+const list = ref([])
+const total = ref(0)
+const loading = ref(false)
+const saving = ref(false)
+const dialogVisible = ref(false)
+const form = reactive({ id: null, name: '', type: 'character', style: '', files: [] })
+const selected = ref([])
+const batchVisible = ref(false)
+const batchForm = reactive({ type: '', style: '' })
+
+function styleLabel(style) {
+  return styles.find(item => item.value === style)?.label || (style ? style : '未分类')
+}
+
+function mediaUrl(url) {
+  if (!url) return ''
+  return url.startsWith('/profile/') ? `${(import.meta.env.VITE_APP_BASE_API || '/dev-api').replace(/\/$/, '')}${url}` : url
+}
+
+async function request(url, options) {
+  let response
+  let result
+  try {
+    response = await adminFetch(url, options)
+    result = await response.json()
+  } catch (error) {
+    error.outcomeUnknown = true
+    throw error
+  }
+  if (!response.ok || result.code !== 200) {
+    const error = new Error(result.msg || '请求失败')
+    error.outcomeUnknown = response.status >= 500 || Number(result.code) >= 500
+    throw error
+  }
+  return result
+}
+
+async function load() {
+  loading.value = true
+  try {
+    const params = new URLSearchParams({ pageNum: query.pageNum, pageSize: query.pageSize })
+    if (query.name.trim()) params.set('name', query.name.trim())
+    if (query.type) params.set('type', query.type)
+    if (query.style) params.set('style', query.style)
+    const result = await request(`${BASE}/list?${params}`)
+    list.value = result.rows || []
+    selected.value = []
+    total.value = result.total || 0
+  } catch (error) {
+    ElMessage.error(error.message || '加载图库失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+function search() {
+  query.pageNum = 1
+  load()
+}
+
+function openAdd() {
+  Object.assign(form, { id: null, name: '', type: 'character', style: '', files: [] })
+  dialogVisible.value = true
+}
+
+function openEdit(row) {
+  Object.assign(form, { id: row.id, name: row.name, type: row.type, style: row.style || '', files: [] })
+  dialogVisible.value = true
+}
+
+function selectFile(event) {
+  form.files = Array.from(event.target.files || [], (file, id) => ({ id, file, name: fileName(file), status: 'pending', message: '' }))
+}
+
+function uploadStatus(item) {
+  if (item.status === 'success') return '上传成功'
+  if (item.status === 'uploading') return '上传中'
+  if (item.status === 'failed') return `上传失败：${item.message}`
+  if (item.status === 'unknown') return `结果不确定：${item.message}。请先检查图库，避免重复上传。`
+  return '等待上传'
+}
+
+function fileName(file) {
+  return file.name.replace(/\.[^.]+$/, '').slice(0, 100).trim()
+}
+
+function openBatchEdit() {
+  Object.assign(batchForm, { type: '', style: '' })
+  batchVisible.value = true
+}
+
+async function saveBatch() {
+  if (!selected.value.length) return ElMessage.warning('请选择图片')
+  if (!batchForm.type && !batchForm.style) return ElMessage.warning('请选择要修改的类型或风格')
+  saving.value = true
+  try {
+    await request(`${BASE}/batch`, { method: 'PUT', body: JSON.stringify({
+      ids: selected.value.map(row => row.id), type: batchForm.type || null, style: batchForm.style || null
+    }) })
+    batchVisible.value = false
+    selected.value = []
+    ElMessage.success('批量编辑成功')
+    await load()
+  } catch (error) {
+    ElMessage.error(error.message || '批量编辑失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function save() {
+  const name = form.name.trim()
+  if (form.id && !name) return ElMessage.warning('请输入图片名称')
+  if (!form.id && !form.style) return ElMessage.warning('请选择图片风格')
+  if (!form.id && !form.files.length) return ElMessage.warning('请选择图片文件')
+  const pending = form.files.filter(item => item.status === 'pending' || item.status === 'failed')
+  if (pending.some(item => !item.name.trim())) return ElMessage.warning('请填写每张图片的名称')
+  if (pending.some(item => item.file.size > 5 * 1024 * 1024)) return ElMessage.warning('每张图片不能超过 5 MB')
+  saving.value = true
+  try {
+    if (form.id) {
+      await request(`${BASE}/${form.id}`, { method: 'PUT', body: JSON.stringify({ name, type: form.type, style: form.style || null }) })
+    } else {
+      for (const item of pending) {
+        const body = new FormData()
+        body.append('file', item.file)
+        body.append('name', item.name.trim())
+        body.append('type', form.type)
+        body.append('style', form.style)
+        item.status = 'uploading'
+        item.message = ''
+        try {
+          await request(`${BASE}/upload`, { method: 'POST', body })
+          item.status = 'success'
+        } catch (error) {
+          item.status = error.outcomeUnknown ? 'unknown' : 'failed'
+          item.message = error.message || '上传失败'
+        }
+      }
+      if (form.files.every(item => item.status === 'success')) {
+        dialogVisible.value = false
+        ElMessage.success(`成功上传 ${form.files.length} 张图片`)
+      }
+      await load()
+      return
+    }
+    dialogVisible.value = false
+    ElMessage.success('保存成功')
+    await load()
+  } catch (error) {
+    ElMessage.error(error.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function remove(row) {
+  try {
+    await ElMessageBox.confirm(`确定从图库删除“${row.name}”吗？已引用的图片文件会保留。`, '提示', { type: 'warning' })
+  } catch { return }
+  try {
+    await request(`${BASE}/${row.id}`, { method: 'DELETE' })
+    if (list.value.length === 1 && query.pageNum > 1) query.pageNum--
+    ElMessage.success('删除成功')
+    await load()
+  } catch (error) {
+    ElMessage.error(error.message || '删除失败')
+  }
+}
+
+onMounted(load)
+</script>
+
+<style scoped>
+.gallery-head { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+.gallery-toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.gallery-toolbar .el-input { width: 220px; }
+.gallery-toolbar .el-select { width: 150px; }
+.gallery-pagination { display: flex; justify-content: flex-end; margin-top: 20px; }
+.thumbnail { width: 64px; height: 64px; border-radius: 4px; cursor: pointer; }
+.gallery-hint { color: #909399; font-size: 12px; line-height: 1.5; margin-top: 6px; }
+.upload-item { width: 100%; margin-top: 12px; }
+.upload-filename { overflow-wrap: anywhere; line-height: 1.5; margin-bottom: 4px; }
+.black-button { background: #25282d; border-color: #25282d; }
+</style>
