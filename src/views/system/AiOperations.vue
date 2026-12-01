@@ -945,7 +945,8 @@ const capabilityOptions = [
   { value: 'chapter', label: '章节资料' },
   { value: 'blueprint', label: '起稿 / 设定' },
   { value: 'review', label: '审核 / 验收' },
-  { value: 'agent', label: '选本智能体' }
+  { value: 'agent', label: '选本智能体' },
+  { value: 'image', label: 'AI 生图' }
 ]
 
 function capabilityLabel(value) {
