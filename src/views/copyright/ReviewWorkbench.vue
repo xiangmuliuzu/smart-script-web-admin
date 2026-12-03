@@ -2,11 +2,12 @@
   <div class="review-workbench-container">
     <!-- 页面标题 -->
     <div class="page-header">
-      <h2 class="page-title">{{ reviewTarget === 'storyboard' ? '分镜审核工作台' : '作品审核工作台' }}</h2>
+      <h2 class="page-title">{{ pageTitle }}</h2>
       <div class="header-actions">
         <el-radio-group v-model="reviewTarget" size="default" @change="switchReviewTarget">
           <el-radio-button label="work">作品审核</el-radio-button>
           <el-radio-button label="storyboard">分镜审核</el-radio-button>
+          <el-radio-button label="video">视频审核</el-radio-button>
         </el-radio-group>
         <el-button size="default" @click="handleExportReport">导出报告</el-button>
       </div>
@@ -53,7 +54,7 @@
             <el-option label="审核驳回" value="rejected" />
           </el-select>
         </el-form-item>
-        <el-form-item>
+        <el-form-item v-if="reviewTarget !== 'video'">
           <el-select v-model="filterForm.type" placeholder="全部类型" style="width: 140px">
             <el-option label="全部类型" value="" />
             <el-option label="剧本" value="script" />
@@ -93,15 +94,20 @@
         style="width: 100%"
       >
         <el-table-column :prop="reviewTarget === 'storyboard' ? 'storyboardId' : 'reviewId'" label="编号" width="100" />
-        <el-table-column prop="workTitle" label="作品名称" min-width="180" />
-        <el-table-column label="类型" width="120">
+        <el-table-column prop="workTitle" :label="reviewTarget === 'video' ? '视频名称' : '作品名称'" min-width="180" />
+        <el-table-column v-if="reviewTarget === 'video'" label="关联剧本" min-width="160">
+          <template #default="{ row }">
+            {{ row.linkedWorkTitle || '—' }}
+          </template>
+        </el-table-column>
+        <el-table-column v-if="reviewTarget !== 'video'" label="类型" width="120">
           <template #default="{ row }">
             {{ getTypeText(row.workType) }}
           </template>
         </el-table-column>
-        <el-table-column prop="authorName" label="作者" width="120" />
+        <el-table-column prop="authorName" :label="reviewTarget === 'video' ? '创作者' : '作者'" width="120" />
         <el-table-column prop="createTime" label="提交时间" width="160" />
-        <el-table-column label="AI评分" width="100">
+        <el-table-column v-if="reviewTarget !== 'video'" label="AI评分" width="100">
           <template #default="{ row }">
             <span :class="getScoreClass(row.aiScore)">{{ row.aiScore != null ? row.aiScore + '分' : '-' }}</span>
           </template>
@@ -157,14 +163,14 @@
     <!-- 审核详情弹窗 -->
     <el-dialog
       v-model="reviewDialogVisible"
-      :title="reviewTarget === 'storyboard' ? '分镜审核' : '作品审核'"
+      :title="reviewTarget === 'video' ? '视频审核' : reviewTarget === 'storyboard' ? '分镜审核' : '作品审核'"
       width="600px"
     >
       <el-descriptions :column="2" border>
-        <el-descriptions-item label="作品名称">{{ currentReview.workTitle }}</el-descriptions-item>
+        <el-descriptions-item :label="reviewTarget === 'video' ? '视频名称' : '作品名称'">{{ currentReview.workTitle }}</el-descriptions-item>
         <el-descriptions-item label="作者">{{ currentReview.authorName }}</el-descriptions-item>
-        <el-descriptions-item label="类型">{{ getTypeText(currentReview.workType) }}</el-descriptions-item>
-        <el-descriptions-item label="AI评分">{{ currentReview.aiScore != null ? currentReview.aiScore + '分' : '-' }}</el-descriptions-item>
+        <el-descriptions-item v-if="reviewTarget !== 'video'" label="类型">{{ getTypeText(currentReview.workType) }}</el-descriptions-item>
+        <el-descriptions-item v-if="reviewTarget !== 'video'" label="AI评分">{{ currentReview.aiScore != null ? currentReview.aiScore + '分' : '-' }}</el-descriptions-item>
         <el-descriptions-item label="提交时间">{{ currentReview.createTime }}</el-descriptions-item>
       </el-descriptions>
       <ReviewWorkContentPanel
@@ -198,20 +204,20 @@
     <!-- 详情弹窗 -->
     <el-dialog
       v-model="detailDialogVisible"
-      title="作品详情"
+      :title="reviewTarget === 'video' ? '视频详情' : '作品详情'"
       width="700px"
     >
       <el-descriptions :column="2" border>
-        <el-descriptions-item label="作品名称">{{ currentDetail.workTitle }}</el-descriptions-item>
+        <el-descriptions-item :label="reviewTarget === 'video' ? '视频名称' : '作品名称'">{{ currentDetail.workTitle }}</el-descriptions-item>
         <el-descriptions-item label="作者">{{ currentDetail.authorName }}</el-descriptions-item>
-        <el-descriptions-item label="类型">{{ getTypeText(currentDetail.workType) }}</el-descriptions-item>
-        <el-descriptions-item label="AI评分">{{ currentDetail.aiScore != null ? currentDetail.aiScore + '分' : '-' }}</el-descriptions-item>
-        <el-descriptions-item label="AI风险等级">
+        <el-descriptions-item v-if="reviewTarget !== 'video'" label="类型">{{ getTypeText(currentDetail.workType) }}</el-descriptions-item>
+        <el-descriptions-item v-if="reviewTarget !== 'video'" label="AI评分">{{ currentDetail.aiScore != null ? currentDetail.aiScore + '分' : '-' }}</el-descriptions-item>
+        <el-descriptions-item v-if="reviewTarget !== 'video'" label="AI风险等级">
           <el-tag :type="getRiskLevelType(aiResultOf(currentDetail).level)" size="small">
             {{ getRiskLevelText(aiResultOf(currentDetail).level) }}
           </el-tag>
         </el-descriptions-item>
-        <el-descriptions-item label="AI驳回原因" v-if="currentDetail.status === 'rejected'">
+        <el-descriptions-item label="AI驳回原因" v-if="reviewTarget !== 'video' && currentDetail.status === 'rejected'">
           <template v-if="aiKeywordsOf(currentDetail).length">
             <el-tag v-for="kw in aiKeywordsOf(currentDetail)" :key="kw" type="danger" size="small" style="margin-right: 4px">
               {{ kw }}
@@ -254,6 +260,11 @@ const filterForm = ref({
   endDate: ''
 })
 const reviewTarget = ref('work')
+const pageTitle = computed(() => {
+  if (reviewTarget.value === 'video') return '视频审核工作台'
+  if (reviewTarget.value === 'storyboard') return '分镜审核工作台'
+  return '作品审核工作台'
+})
 
 // 类型映射（sys_work.work_type 枚举）
 const getTypeText = (type) => {
@@ -298,6 +309,7 @@ const reviewLogs = ref([])
 // 页面加载时获取数据
 import { onMounted } from 'vue'
 import adminFetch from '@/utils/adminFetch'
+import { reviewListTargetType } from '@/utils/reviewQuery'
 
 onMounted(async () => {
   try {
@@ -401,6 +413,8 @@ const switchReviewTarget = (target) => {
 // 构建筛选参数
 const buildQuery = () => {
   const q = {}
+  const targetType = reviewListTargetType(reviewTarget.value)
+  if (targetType) q.targetType = targetType
   if (filterForm.value.status) q.status = filterForm.value.status
   if (filterForm.value.type) q.workType = filterForm.value.type
   if (filterForm.value.startDate) q.beginTime = filterForm.value.startDate

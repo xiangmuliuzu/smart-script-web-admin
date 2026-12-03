@@ -2,6 +2,21 @@
   <div class="content-panel">
     <div v-if="loading" class="content-tip">内容加载中…</div>
     <template v-else-if="content">
+      <!-- 视频审核：视频信息 + 来源分镜（一条视频只对应一个分镜） -->
+      <template v-if="isVideo">
+        <section class="review-video-meta">
+          <h4>{{ content.video?.title }}</h4>
+          <p>所属剧本：{{ content.video?.workTitle || '—' }} · 时长 {{ formatDuration(content.video?.durationSeconds) }}</p>
+          <p v-if="content.video?.summary">{{ content.video.summary }}</p>
+        </section>
+        <template v-if="storyboard">
+          <div class="section-label">来源分镜</div>
+          <div class="chapter-title">{{ storyboard.chapterTitle || '未命名分镜' }}</div>
+          <div class="chapter-body">{{ storyboard.content || '该分镜还没有正文。' }}</div>
+        </template>
+        <p v-else class="empty-note">该视频的来源分镜已删除，无法查看正文。</p>
+      </template>
+
       <!-- AI 审核结果概览 -->
       <div v-if="hasIssues" class="section">
         <div class="section-label">AI 审核结果</div>
@@ -71,7 +86,7 @@
       </template>
 
       <!-- 兼容旧接口（无 issues 字段）：完整展示 -->
-      <template v-else>
+      <template v-else-if="!isVideo">
         <el-divider content-position="left">作品内容</el-divider>
         <div class="section">
           <div class="section-label">简介</div>
@@ -104,6 +119,15 @@ const props = defineProps({
 
 const work = computed(() => (props.content && props.content.work) || {})
 const chapters = computed(() => (props.content && props.content.chapters) || [])
+const isVideo = computed(() => props.content?.targetType === 'video')
+const storyboard = computed(() => props.content?.storyboard || null)
+const formatDuration = (s) => {
+  if (!s) return '—'
+  if (s >= 3600) {
+    return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+  }
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
 const hasIssues = computed(() => Array.isArray(props.issues) && props.issues.length > 0)
 const hasAiResult = computed(
   () => Array.isArray(props.issues) && props.aiInfo && props.aiInfo.score != null
@@ -257,6 +281,24 @@ function safeBody(iss) {
 .score-medium { color: #e6a23c; }
 .score-low { color: #f56c6c; }
 .content-tip {
+  font-size: 13px;
+  color: #909399;
+  text-align: center;
+  padding: 16px 0;
+}
+.review-video-meta h4 {
+  font-size: 15px;
+  color: #303133;
+  margin: 0 0 6px;
+}
+.review-video-meta p {
+  font-size: 13px;
+  color: #606266;
+  margin: 4px 0;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+.empty-note {
   font-size: 13px;
   color: #909399;
   text-align: center;
