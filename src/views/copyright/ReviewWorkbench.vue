@@ -136,6 +136,8 @@
           </template>
         </el-table-column>
       </el-table>
+      <el-pagination v-if="workTotal > pageSize" v-model:current-page="workPage" :page-size="pageSize"
+        :total="workTotal" layout="total, prev, pager, next" @current-change="loadWorks()" />
     </el-card>
 
     <!-- 审核日志 -->
@@ -159,6 +161,8 @@
         </el-table-column>
         <el-table-column prop="remark" label="备注" min-width="280" />
       </el-table>
+      <el-pagination v-if="logTotal > pageSize" v-model:current-page="logPage" :page-size="pageSize"
+        :total="logTotal" layout="total, prev, pager, next" @current-change="loadLogs" />
     </el-card>
     <!-- 审核详情弹窗 -->
     <el-dialog
@@ -302,9 +306,17 @@ const reviewForm = ref({
 
 // 作品审核列表数据
 const worksList = ref([])
+const pageSize = 15
+const workPage = ref(1)
+const workTotal = ref(0)
+let workQuery = {}
+let workRequest = 0
 
 // 审核日志数据
 const reviewLogs = ref([])
+const logPage = ref(1)
+const logTotal = ref(0)
+let logRequest = 0
 
 // 页面加载时获取数据
 import { onMounted } from 'vue'
@@ -312,6 +324,8 @@ import adminFetch from '@/utils/adminFetch'
 import { reviewListTargetType } from '@/utils/reviewQuery'
 
 onMounted(async () => {
+  loadWorks()
+  loadLogs()
   try {
     // 获取审核统计
     const statsRes = await adminFetch('/api/v1/admin/review/statistics')
@@ -325,11 +339,6 @@ onMounted(async () => {
       }
     }
 
-    // 获取审核列表
-    await loadWorks()
-
-    // 获取审核日志
-    await loadLogs()
   } catch (e) {
     console.error('获取数据失败:', e)
   }
@@ -402,12 +411,14 @@ const getActionType = (action) => {
 
 // 处理搜索
 const handleSearch = () => {
-  loadWorks(buildQuery())
+  workPage.value = 1
+  workQuery = buildQuery()
+  loadWorks()
 }
 
 const switchReviewTarget = (target) => {
   filterForm.value.type = target === 'storyboard' ? 'storyboard' : ''
-  loadWorks(buildQuery())
+  handleSearch()
 }
 
 // 构建筛选参数
@@ -583,10 +594,14 @@ const handleExportLogs = async () => {
 }
 
 // 加载作品列表
-const loadWorks = async (query = buildQuery()) => {
+const loadWorks = async () => {
+  const run = ++workRequest
+  const query = workQuery
   try {
     if (reviewTarget.value === 'storyboard') {
-      const result = await listStoryboard({ pageNum: 1, pageSize: 100, status: query.status || undefined })
+      const result = await listStoryboard({ pageNum: workPage.value, pageSize, status: query.status || undefined })
+      if (run !== workRequest) return
+      workTotal.value = Number(result?.total) || 0
       worksList.value = (result?.rows || []).map(item => ({
         ...item,
         workTitle: item.workTitle || '—',
@@ -596,11 +611,12 @@ const loadWorks = async (query = buildQuery()) => {
       }))
       return
     }
-    const params = new URLSearchParams(query).toString()
-    const url = '/api/v1/admin/review/list?page=1&pageSize=100' + (params ? '&' + params : '')
+    const params = new URLSearchParams({ ...query, page: workPage.value, pageSize })
+    const url = '/api/v1/admin/review/list?' + params
     const res = await adminFetch(url)
     const data = await res.json()
-    if (data.code === 200) {
+    if (run === workRequest && data.code === 200) {
+      workTotal.value = Number(data.total) || 0
       worksList.value = data.rows || []
     }
   } catch (e) {
@@ -610,10 +626,12 @@ const loadWorks = async (query = buildQuery()) => {
 
 // 加载审核日志
 const loadLogs = async () => {
+  const run = ++logRequest
   try {
-    const res = await adminFetch('/api/v1/admin/review/logs')
+    const res = await adminFetch('/api/v1/admin/review/logs?' + new URLSearchParams({ page: logPage.value, pageSize }))
     const data = await res.json()
-    if (data.code === 200) {
+    if (run === logRequest && data.code === 200) {
+      logTotal.value = Number(data.total) || 0
       reviewLogs.value = (data.rows || []).map(item => ({
         time: item.createTime || '',
         operatorName: item.operatorName || '',

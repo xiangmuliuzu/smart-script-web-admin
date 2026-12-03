@@ -73,6 +73,8 @@
       </div>
       <div v-if="!groupCards.length" class="board-empty">{{ emptyText }}</div>
     </div>
+    <el-pagination v-if="total > pageSize" v-model:current-page="page" :page-size="pageSize"
+      :total="total" layout="total, prev, pager, next" @current-change="loadList" />
 
     <el-dialog
       v-model="dialog.visible"
@@ -123,7 +125,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import PageContainer from '@/components/PageContainer.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -142,6 +144,11 @@ const UNGROUPED = '未分组'
 
 const loading = ref(false)
 const rows = ref([])
+const page = ref(1)
+const total = ref(0)
+const pageSize = 24
+let loadRequest = 0
+let searchTimer
 
 const channelTab = ref('')
 const activeDim = ref('hot')
@@ -166,27 +173,11 @@ function normalize(row) {
   }
 }
 
-/** 当前维度的全部标签 */
-const dimRows = computed(() => rows.value.filter((row) => row.tagType === activeDim.value))
-
-const filteredRows = computed(() =>
-  dimRows.value.filter((row) => {
-    // 频道为前端过滤：只展示对应频道的标签，不允许通用标签
-    if (channelTab.value && row.channelId !== Number(channelTab.value)) {
-      return false
-    }
-    if (statusFilter.value && row.status !== statusFilter.value) return false
-    const key = keyword.value.trim()
-    if (key && !(row.tagName || '').includes(key)) return false
-    return true
-  })
-)
-
 /** 按频道分组，每个频道+维度就是一个卡片，不再按group_name二次分组 */
 const groupCards = computed(() => {
   const currentDimLabel = TAG_TYPE.find(t => t.value === activeDim.value)?.label || ''
   const map = new Map()
-  filteredRows.value
+  rows.value
     .slice()
     .sort((a, b) => sortOf(a) - sortOf(b) || a.tagId - b.tagId)
     .forEach((row) => {
@@ -217,7 +208,7 @@ const groupCards = computed(() => {
 })
 
 const emptyText = computed(() => {
-  if (!dimRows.value.length) return '暂无标签，点击新增标签创建'
+  if (!keyword.value && !statusFilter.value) return '暂无标签，点击新增标签创建'
   return '没有符合条件的标签，试试调整筛选条件'
 })
 
@@ -227,14 +218,21 @@ function selectDim(value) {
 }
 
 async function loadList() {
+  const run = ++loadRequest
+  clearTimeout(searchTimer)
   loading.value = true
   try {
-    const res = await listTag({ pageNum: 1, pageSize: 1000 })
+    const res = await listTag({ pageNum: page.value, pageSize, tagType: activeDim.value,
+      channelId: channelTab.value || undefined, status: statusFilter.value || undefined, tagName: keyword.value.trim() || undefined })
+    if (run !== loadRequest) return
+    total.value = Number(res?.total) || 0
+    const last = Math.max(1, Math.ceil(total.value / pageSize))
+    if (page.value > last) { page.value = last; loadList(); return }
     rows.value = (res?.rows || []).map(normalize)
   } catch {
-    rows.value = []
+    if (run === loadRequest) rows.value = []
   } finally {
-    loading.value = false
+    if (run === loadRequest) loading.value = false
   }
 }
 
@@ -345,6 +343,13 @@ async function handleDelete(row) {
 }
 
 onMounted(loadList)
+watch([channelTab, activeDim, keyword, statusFilter], () => {
+  ++loadRequest
+  clearTimeout(searchTimer)
+  page.value = 1
+  searchTimer = setTimeout(loadList, 180)
+})
+onBeforeUnmount(() => { ++loadRequest; clearTimeout(searchTimer) })
 </script>
 
 <style scoped>

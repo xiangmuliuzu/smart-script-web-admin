@@ -79,7 +79,7 @@
       <template #header>
         <div class="table-header">
           <span class="table-title">审核规则列表</span>
-          <span class="table-count">共{{ rulesList.length }}条</span>
+          <span class="table-count">共{{ ruleTotal }}条</span>
         </div>
       </template>
       <el-table :data="rulesList" style="width: 100%">
@@ -116,6 +116,8 @@
           </template>
         </el-table-column>
       </el-table>
+      <el-pagination v-if="ruleTotal > rulePageSize" v-model:current-page="rulePage"
+        :page-size="rulePageSize" :total="ruleTotal" layout="prev, pager, next" @current-change="loadRules" />
     </el-card>
     <!-- 规则新增/编辑弹窗 -->
     <el-dialog
@@ -195,6 +197,11 @@ const loading = ref(false)
 
 // 审核规则列表数据
 const rulesList = ref([])
+const rulePage = ref(1)
+const ruleTotal = ref(0)
+const rulePageSize = 15
+let ruleQuery = {}
+let ruleRequest = 0
 
 // 准确率统计数据
 const accuracy = ref({
@@ -219,14 +226,16 @@ onMounted(async () => {
 })
 
 // 加载规则列表
-const loadRules = async (query = {}) => {
+const loadRules = async () => {
+  const request = ++ruleRequest
   try {
-    const params = new URLSearchParams(query).toString()
-    const url = '/api/v1/admin/review/ai-rule/list?page=1&pageSize=100' + (params ? '&' + params : '')
+    const params = new URLSearchParams({ ...ruleQuery, page: rulePage.value, pageSize: rulePageSize })
+    const url = '/api/v1/admin/review/ai-rule/list?' + params
     const res = await adminFetch(url)
     const data = await res.json()
-    if (data.code === 200) {
+    if (request === ruleRequest && data.code === 200) {
       rulesList.value = data.rows || []
+      ruleTotal.value = Number(data.total || 0)
     }
   } catch (e) {
     console.error('获取AI审核规则失败:', e)
@@ -258,7 +267,9 @@ const handleSearch = () => {
   if (filterForm.value.type) q.ruleType = filterForm.value.type
   if (filterForm.value.status) q.status = filterForm.value.status
   if (filterForm.value.ruleName) q.ruleName = filterForm.value.ruleName
-  loadRules(q)
+  ruleQuery = q
+  rulePage.value = 1
+  loadRules()
 }
 
 // 获取类型文本
@@ -296,7 +307,7 @@ const handleReset = () => {
     ruleName: ''
   }
   ElMessage.success('已重置筛选条件')
-  loadRules()
+  handleSearch()
 }
 
 // 处理编辑
