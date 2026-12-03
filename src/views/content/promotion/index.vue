@@ -487,7 +487,8 @@
     <el-dialog v-model="grantDialog.visible" title="免费上推荐" width="520px">
       <el-form :model="grantForm" label-width="90px">
         <el-form-item label="作品" required>
-          <el-select v-model="grantForm.workId" filterable placeholder="选择已上架作品" style="width: 100%">
+          <el-select v-model="grantForm.workId" filterable remote :remote-method="searchGrantWorks"
+            :loading="grantWorksLoading" placeholder="输入作品名称搜索" style="width: 100%">
             <el-option v-for="w in grantWorks" :key="w.workId" :label="w.title" :value="w.workId" />
           </el-select>
         </el-form-item>
@@ -1169,14 +1170,22 @@ function applyBatch() {
 
 // ============ 作品下拉 ============
 const grantWorks = ref([])
+const grantWorksLoading = ref(false)
+let grantWorkRequest = 0
 
-async function ensureGrantWorks() {
-  if (grantWorks.value.length) return
+async function searchGrantWorks(keyword = '') {
+  const run = ++grantWorkRequest
+  grantWorksLoading.value = true
   try {
-    const res = await listWork({ pageNum: 1, pageSize: 999, status: 'on_shelf' })
-    grantWorks.value = res?.rows || []
+    const res = await listWork({ pageNum: 1, pageSize: 15, status: 'on_shelf', title: keyword.trim() || undefined })
+    if (run !== grantWorkRequest) return
+    const selected = grantWorks.value.find(work => work.workId === grantForm.workId)
+    const rows = res?.rows || []
+    grantWorks.value = selected && !rows.some(work => work.workId === selected.workId) ? [selected, ...rows] : rows
   } catch {
-    grantWorks.value = []
+    if (run === grantWorkRequest) ElMessage.error('作品加载失败，请重试')
+  } finally {
+    if (run === grantWorkRequest) grantWorksLoading.value = false
   }
 }
 
@@ -1197,8 +1206,7 @@ const grantSlotOptions = computed(() =>
   (slotPages[grantForm.slotType]?.slots || []).filter((slot) => slot.enabled !== '0')
 )
 
-async function openGrant(row) {
-  await ensureGrantWorks()
+function openGrant(row) {
   grantForm.workId = null
   grantForm.slotType = row?.slotType || activeSlotType.value
   grantForm.slotNo = row?.slotNo || null
@@ -1207,6 +1215,7 @@ async function openGrant(row) {
   grantForm.materialUrl = ''
   grantForm.exclusive = 1
   grantDialog.visible = true
+  searchGrantWorks()
   if (!grantForm.slotNo) {
     grantForm.slotNo = grantSlotOptions.value[0]?.slotNo || null
   }

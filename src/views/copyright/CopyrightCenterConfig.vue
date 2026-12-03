@@ -218,7 +218,16 @@
           </template>
         </el-table-column>
       </el-table>
-      
+      <el-pagination
+        v-if="applicationsTotal > applicationsPageSize"
+        v-model:current-page="applicationsPage"
+        :page-size="applicationsPageSize"
+        :total="applicationsTotal"
+        :disabled="applicationsLoading"
+        layout="prev, pager, next, total"
+        @current-change="loadCenterApplications"
+      />
+
       <template #footer>
         <el-button type="primary" @click="applicationsDialogVisible = false">关闭</el-button>
       </template>
@@ -486,6 +495,10 @@ const applicationsDialogVisible = ref(false)
 const applicationsLoading = ref(false)
 const centerApplications = ref([])
 const currentCenter = ref(null)
+const applicationsPage = ref(1)
+const applicationsTotal = ref(0)
+const applicationsPageSize = 15
+let applicationsRequest = 0
 
 const formRules = {
   centerCode: [{ required: true, message: '请输入中心代码', trigger: 'blur' }],
@@ -688,22 +701,35 @@ const viewApplications = async (row) => {
   
   currentCenter.value = row
   applicationsDialogVisible.value = true
+  applicationsPage.value = 1
+  applicationsTotal.value = 0
+  centerApplications.value = []
+  await loadCenterApplications()
+}
+
+async function loadCenterApplications() {
+  const configId = currentCenter.value?.configId
+  if (!configId) return
+  const request = ++applicationsRequest
   applicationsLoading.value = true
   
   try {
     // 监控该中心下申请；补推仅针对「已付款但第三方提交失败」
     const res = await getCopyrightApplicationList({
-      configId: row.configId,
+      configId,
       statusList: 'submitted,reviewing,need_supplement,supplement_overdue,certificated,rejected,pending,approved',
-      pageNo: 1,
-      pageSize: 100
+      pageNo: applicationsPage.value,
+      pageSize: applicationsPageSize
     })
+    if (request !== applicationsRequest) return
     centerApplications.value = res.rows || []
+    applicationsTotal.value = Number(res.total || 0)
   } catch (error) {
+    if (request !== applicationsRequest) return
     ElMessage.error('加载申请列表失败')
     centerApplications.value = []
   } finally {
-    applicationsLoading.value = false
+    if (request === applicationsRequest) applicationsLoading.value = false
   }
 }
 
@@ -731,7 +757,7 @@ const syncApplicationStatus = async (application) => {
     statusDialogVisible.value = true
     
     // 重新加载该版权中心的申请列表
-    viewApplications(currentCenter.value)
+    loadCenterApplications()
   } catch (error) {
     ElMessage.error(error.msg || '状态查询失败')
   }
@@ -771,7 +797,7 @@ const submitToThirdParty = async (application) => {
 
     await submitApplicationToThirdParty(application.applyId)
     ElMessage.success('补推成功')
-    viewApplications(currentCenter.value)
+    loadCenterApplications()
   } catch (error) {
     if (error !== 'cancel') {
       console.error('补推第三方失败:', error)

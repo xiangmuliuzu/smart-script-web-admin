@@ -46,7 +46,8 @@
             </el-select>
           </el-form-item>
           <el-form-item>
-            <el-select v-model="allQuery.tagId" placeholder="全部标签" style="width: 160px" clearable>
+            <el-select v-model="allQuery.tagId" placeholder="搜索标签" style="width: 160px" clearable filterable remote
+              :remote-method="loadTagOptions" :loading="tagOptionsLoading" @visible-change="open => open && loadTagOptions()">
               <el-option v-for="t in tagOptions" :key="t.tagId" :label="t.tagName" :value="t.tagId" />
             </el-select>
           </el-form-item>
@@ -293,6 +294,8 @@ const allList = ref([])
 const allTotal = ref(0)
 const allQuery = reactive({ pageNum: 1, pageSize: 10, title: '', authorName: '', status: '', tradeType: '', tagId: null, channelId: null })
 const tagOptions = ref([])
+const tagOptionsLoading = ref(false)
+let tagOptionsRequest = 0
 
 const STATUS_LABEL_MAP = {
   draft: '草稿',
@@ -450,15 +453,21 @@ watch(activeTab, (tab) => {
 
 onMounted(() => {
   loadAllList()
-  loadTagOptions()
 })
 
-async function loadTagOptions() {
+async function loadTagOptions(keyword = '') {
+  const run = ++tagOptionsRequest
+  tagOptionsLoading.value = true
   try {
-    const res = await listTag({ pageNum: 1, pageSize: 1000 })
-    tagOptions.value = res?.rows || []
+    const res = await listTag({ pageNum: 1, pageSize: 15, tagName: keyword.trim() || undefined })
+    if (run !== tagOptionsRequest) return
+    const selected = tagOptions.value.find(tag => tag.tagId === allQuery.tagId)
+    const rows = res?.rows || []
+    tagOptions.value = selected && !rows.some(tag => tag.tagId === selected.tagId) ? [selected, ...rows] : rows
   } catch {
-    tagOptions.value = []
+    if (run === tagOptionsRequest) tagOptions.value = []
+  } finally {
+    if (run === tagOptionsRequest) tagOptionsLoading.value = false
   }
 }
 </script>

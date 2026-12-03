@@ -136,6 +136,8 @@
           <span class="quotes-empty">该询盘暂无报价记录</span>
         </template>
       </el-table>
+      <el-pagination v-if="quotesTotal > quotesPageSize" v-model:current-page="quotesPage"
+        :page-size="quotesPageSize" :total="quotesTotal" layout="prev, pager, next" @current-change="loadQuotes" />
       <template #footer>
         <el-button @click="quotesVisible = false">关闭</el-button>
       </template>
@@ -174,6 +176,9 @@ const quotesLoading = ref(false)
 const quotesInquiry = ref({})
 const quotes = ref([])
 const quotesTotal = ref(0)
+const quotesPage = ref(1)
+const quotesPageSize = 10
+let quotesRequest = 0
 
 async function loadList() {
   loading.value = true
@@ -213,21 +218,27 @@ async function handleDetail(row) {
   }
 }
 
-// 报价按询盘取全量：单个询盘的报价条数是个位数级别，一次取回不分页
 async function handleQuotes(row) {
   quotesVisible.value = true
-  quotesLoading.value = true
   quotesInquiry.value = row
   quotes.value = []
   quotesTotal.value = 0
+  quotesPage.value = 1
+  await loadQuotes()
+}
+
+async function loadQuotes() {
+  const run = ++quotesRequest
+  quotesLoading.value = true
   try {
-    const res = await getQuoteList({ inquiryId: row.inquiryId, pageNo: 1, pageSize: 100 })
+    const res = await getQuoteList({ inquiryId: quotesInquiry.value.inquiryId, pageNo: quotesPage.value, pageSize: quotesPageSize })
+    if (run !== quotesRequest) return
     quotes.value = res.rows || []
     quotesTotal.value = res.total || 0
   } catch {
-    ElMessage.error('加载报价记录失败')
+    if (run === quotesRequest) ElMessage.error('加载报价记录失败')
   } finally {
-    quotesLoading.value = false
+    if (run === quotesRequest) quotesLoading.value = false
   }
 }
 
