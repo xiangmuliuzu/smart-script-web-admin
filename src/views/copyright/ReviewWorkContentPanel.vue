@@ -2,8 +2,12 @@
   <div class="content-panel">
     <div v-if="loading" class="content-tip">内容加载中…</div>
     <template v-else-if="content">
-      <!-- 视频审核：视频信息 + 来源分镜（一条视频只对应一个分镜） -->
+      <!-- 视频审核：播放器 + 视频信息 + 来源分镜（一条视频只对应一个分镜） -->
       <template v-if="isVideo">
+        <section v-if="videoSrc" class="review-video-player">
+          <video :src="videoSrc" :poster="videoPoster" controls preload="metadata" playsinline></video>
+        </section>
+        <p v-else class="empty-note">该视频还没有可播放的文件，可能仍在生成或生成失败。</p>
         <section class="review-video-meta">
           <h4>{{ content.video?.title }}</h4>
           <p>所属剧本：{{ content.video?.workTitle || '—' }} · 时长 {{ formatDuration(content.video?.durationSeconds) }}</p>
@@ -107,6 +111,7 @@
 <script setup>
 import { computed } from 'vue'
 import DOMPurify from 'dompurify'
+import { resolveMediaUrl } from '@/utils/request'
 
 const props = defineProps({
   content: { type: Object, default: null },
@@ -120,6 +125,14 @@ const props = defineProps({
 const work = computed(() => (props.content && props.content.work) || {})
 const chapters = computed(() => (props.content && props.content.chapters) || [])
 const isVideo = computed(() => props.content?.targetType === 'video')
+const videoSrc = computed(() => {
+  const raw = props.content?.video?.videoUrl
+  return raw ? resolveMediaUrl(raw) : ''
+})
+const videoPoster = computed(() => {
+  const raw = props.content?.video?.coverUrl
+  return raw ? resolveMediaUrl(raw) : undefined
+})
 const storyboard = computed(() => props.content?.storyboard || null)
 const formatDuration = (s) => {
   if (!s) return '—'
@@ -285,6 +298,18 @@ function safeBody(iss) {
   color: #909399;
   text-align: center;
   padding: 16px 0;
+}
+.review-video-player {
+  margin-bottom: 14px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #101820;
+}
+.review-video-player video {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  background: #101820;
 }
 .review-video-meta h4 {
   font-size: 15px;
