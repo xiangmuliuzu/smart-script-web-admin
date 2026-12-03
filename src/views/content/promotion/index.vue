@@ -512,7 +512,7 @@
               <span>点击上传轮播素材</span>
             </div>
           </el-upload>
-          <div class="banner-uploader__tip">支持 jpg/png，不超过 5MB，建议 16:9（1920×1080）；留空则默认使用作品封面</div>
+          <div class="banner-uploader__tip">支持 jpg/png，不超过 5MB，需为 2.2:1～2.3:1 宽幅（如 1800×800）；留空则默认使用作品封面</div>
         </el-form-item>
         <el-form-item label="位次" required>
           <el-select v-model="grantForm.slotNo" placeholder="请选择位次" style="width: 100%">
@@ -1247,6 +1247,10 @@ async function submitGrant() {
 }
 
 // ============ Banner 素材上传（免费上架） ============
+// 首页轮播固定 160 高、满宽铺满，素材比例统一限制在 2.2:1～2.3:1 以减少裁切。
+const BANNER_ASPECT_MIN = 2.2
+const BANNER_ASPECT_MAX = 2.3
+
 function beforeBannerImageUpload(file) {
   if (!/^image\//.test(file.type)) {
     ElMessage.error('只能上传图片文件')
@@ -1256,7 +1260,29 @@ function beforeBannerImageUpload(file) {
     ElMessage.error('图片大小不能超过 5MB')
     return false
   }
-  return true
+  // 读取真实尺寸后再校验比例；不符合时 reject 以中止 Element Plus 的上传
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl)
+      const ratio = img.naturalWidth / img.naturalHeight
+      if (ratio < BANNER_ASPECT_MIN || ratio > BANNER_ASPECT_MAX) {
+        ElMessage.error(
+          `轮播素材需为 2.2:1～2.3:1 宽幅（如 1800×800），当前约 ${ratio.toFixed(2)}:1`
+        )
+        reject(new Error('invalid banner aspect ratio'))
+        return
+      }
+      resolve(true)
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl)
+      ElMessage.error('无法读取图片尺寸，请重新选择')
+      reject(new Error('image load failed'))
+    }
+    img.src = objectUrl
+  })
 }
 
 async function handleGrantMaterialUpload(options) {
@@ -1792,8 +1818,8 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 140px;
-  height: 78px;
+  width: 160px;
+  height: 71px;
   border: 1px dashed var(--el-border-color);
   border-radius: 4px;
   color: var(--el-text-color-secondary);
@@ -1807,8 +1833,8 @@ onMounted(async () => {
 }
 .banner-uploader__preview {
   position: relative;
-  width: 140px;
-  height: 78px;
+  width: 160px;
+  height: 71px;
   border-radius: 4px;
   overflow: hidden;
 }

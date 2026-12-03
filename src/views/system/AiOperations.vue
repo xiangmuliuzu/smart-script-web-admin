@@ -174,6 +174,10 @@
               style="width: 200px"
               @keyup.enter="fetchChannelList"
             />
+            <el-select v-model="channelQuery.channelType" placeholder="类型" clearable style="width: 130px">
+              <el-option label="生文 AI" value="text" />
+              <el-option label="生图 AI" value="image" />
+            </el-select>
             <el-select v-model="channelQuery.status" placeholder="状态" clearable style="width: 130px">
               <el-option label="启用" value="0" />
               <el-option label="停用" value="1" />
@@ -191,6 +195,13 @@
             </el-table-column>
             <el-table-column prop="provider" label="服务商" min-width="100">
               <template #default="{ row }">{{ row.provider || '-' }}</template>
+            </el-table-column>
+            <el-table-column label="类型" width="90">
+              <template #default="{ row }">
+                <el-tag :type="row.channelType === 'image' ? 'warning' : 'primary'" size="small">
+                  {{ row.channelType === 'image' ? '生图' : '生文' }}
+                </el-tag>
+              </template>
             </el-table-column>
             <el-table-column prop="baseUrl" label="API 基址" min-width="200" show-overflow-tooltip />
             <el-table-column label="模型列表" min-width="200">
@@ -245,9 +256,17 @@
             <el-form-item label="服务商">
               <el-input v-model="channelForm.provider" placeholder="如：deepseek / openai（选填）" maxlength="50" />
             </el-form-item>
+            <el-form-item label="类型" required>
+              <el-radio-group v-model="channelForm.channelType">
+                <el-radio value="text">生文 AI</el-radio>
+                <el-radio value="image">生图 AI</el-radio>
+              </el-radio-group>
+              <div class="file-hint">生文渠道进入大纲 / 正文等模型下拉与调用路由；生图渠道只用于生图，不会出现在生文可选配置里。</div>
+            </el-form-item>
             <el-form-item label="API 基址" required>
               <el-input v-model="channelForm.baseUrl" placeholder="如：https://api.deepseek.com" />
-              <div class="file-hint">调用将请求 {基址}/v1/chat/completions。</div>
+              <div v-if="channelForm.channelType !== 'image'" class="file-hint">调用将请求 {基址}/v1/chat/completions。</div>
+              <div v-else class="file-hint">生图渠道按生图接口的基址填写（如方舟 https://ark.cn-beijing.volces.com/api/v3）。</div>
             </el-form-item>
             <el-form-item label="API Key">
               <el-input v-model="channelForm.apiKey" placeholder="渠道密钥" show-password :clearable="false" />
@@ -682,13 +701,13 @@ async function handleDelete(row) {
 const channelLoading = ref(false)
 const channelList = ref([])
 const channelTotal = ref(0)
-const channelQuery = reactive({ channelName: '', status: '', pageNum: 1, pageSize: 10 })
+const channelQuery = reactive({ channelName: '', channelType: '', status: '', pageNum: 1, pageSize: 10 })
 
 const channelDialogVisible = ref(false)
 const channelEditingId = ref(null)
 const channelSubmitting = ref(false)
 const channelTestingId = ref(null)
-const channelForm = reactive({ channelName: '', provider: '', baseUrl: '', apiKey: '', models: '', status: '0' })
+const channelForm = reactive({ channelName: '', provider: '', channelType: 'text', baseUrl: '', apiKey: '', models: '', status: '0' })
 
 /** 模型列表输入 → 列表（渠道内默认模型由后端取第一个） */
 
@@ -701,6 +720,7 @@ async function fetchChannelList() {
   try {
     const params = new URLSearchParams({ pageNum: channelQuery.pageNum, pageSize: channelQuery.pageSize })
     if (channelQuery.channelName) params.set('channelName', channelQuery.channelName)
+    if (channelQuery.channelType) params.set('channelType', channelQuery.channelType)
     if (channelQuery.status !== '') params.set('status', channelQuery.status)
     const resp = await adminFetch(`${CHANNEL_BASE}/list?${params.toString()}`)
     const json = await resp.json()
@@ -718,6 +738,7 @@ async function fetchChannelList() {
 function resetChannelForm() {
   channelForm.channelName = ''
   channelForm.provider = ''
+  channelForm.channelType = 'text'
   channelForm.baseUrl = ''
   channelForm.apiKey = ''
   channelForm.models = ''
@@ -735,6 +756,7 @@ async function openChannelEdit(row) {
   resetChannelForm()
   channelForm.channelName = row.channelName || ''
   channelForm.provider = row.provider || ''
+  channelForm.channelType = row.channelType === 'image' ? 'image' : 'text'
   channelForm.baseUrl = row.baseUrl || ''
   channelForm.models = row.models || ''
   channelForm.status = row.status || '0'
@@ -771,6 +793,7 @@ async function handleChannelSave() {
   const body = {
     channelName: channelForm.channelName.trim(),
     provider: channelForm.provider.trim() || null,
+    channelType: channelForm.channelType,
     baseUrl: channelForm.baseUrl.trim(),
     models: channelForm.models.trim(),
     status: channelForm.status
@@ -818,7 +841,8 @@ function onDefaultChannelChange() {
 async function openDefaultModelDialog() {
   defaultLoading.value = true
   try {
-    const resp = await adminFetch(`${CHANNEL_BASE}/list?pageNum=1&pageSize=100&status=0`)
+    // 全站默认是生文调用兜底，只允许在生文渠道中选择
+    const resp = await adminFetch(`${CHANNEL_BASE}/list?pageNum=1&pageSize=100&status=0&channelType=text`)
     const json = await resp.json()
     if (json.code !== 200) {
       ElMessage.error(json.msg || '加载渠道失败')
@@ -868,7 +892,13 @@ async function handleDefaultSave() {
 }
 
 /** 测试渠道连通性：后端用该渠道自己的密钥发一次最小请求，失败时回显上游原文 */
-async function testChannel(row) {  channelTestingId.value = row.channelId
+async function testChannel(row) {
+  // 连通性测试走 chat/completions 协议，对生图渠道必然失败，提前拦截避免误判密钥
+  if (row.channelType === 'image') {
+    ElMessage.info('生图渠道不支持对话式连通性测试，密钥请在生图功能中验证')
+    return
+  }
+  channelTestingId.value = row.channelId
   try {
     const resp = await adminFetch(`${CHANNEL_BASE}/test`, {
       method: 'POST',
