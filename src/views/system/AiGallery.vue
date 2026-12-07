@@ -1,6 +1,7 @@
 <template>
   <div class="gallery-head">
     <el-button :disabled="!selected.length" @click="openBatchEdit">批量编辑（{{ selected.length }}）</el-button>
+    <el-button type="primary" class="black-button" @click="openGroup()">新建人物三视图</el-button>
     <el-button type="primary" class="black-button" @click="openAdd">上传图片</el-button>
   </div>
   <el-card shadow="never">
@@ -17,10 +18,17 @@
       <el-button type="primary" class="black-button" @click="search">查询</el-button>
     </div>
     <el-table v-loading="loading" :data="list" style="width: 100%" @selection-change="selected = $event">
-      <el-table-column type="selection" width="55" />
-      <el-table-column label="图片" width="110">
+      <el-table-column type="selection" width="55" :selectable="row => row.recordKind !== 'group'" />
+      <el-table-column label="图片 / 三视图" width="250">
         <template #default="{ row }">
-          <el-image class="thumbnail" :src="mediaUrl(row.imageUrl)" :preview-src-list="[mediaUrl(row.imageUrl)]" preview-teleported fit="cover" />
+          <div v-if="row.recordKind === 'group'" class="view-row">
+            <div v-for="angle in angles" :key="angle.key" class="view-thumb">
+              <el-image v-if="row.views?.[angle.key]" class="thumbnail" :src="mediaUrl(row.views[angle.key])" :preview-src-list="[mediaUrl(row.views[angle.key])]" preview-teleported fit="cover" />
+              <div v-else class="empty-thumb">暂无</div>
+              <span>{{ angle.label }}</span>
+            </div>
+          </div>
+          <el-image v-else class="thumbnail" :src="mediaUrl(row.imageUrl)" :preview-src-list="[mediaUrl(row.imageUrl)]" preview-teleported fit="cover" />
         </template>
       </el-table-column>
       <el-table-column prop="name" label="图片名称" min-width="160" show-overflow-tooltip />
@@ -76,6 +84,33 @@
       <el-button type="primary" class="black-button" :loading="saving" :disabled="!form.id && form.files.length > 0 && !form.files.some(item => item.status === 'pending' || item.status === 'failed')" @click="save">{{ !form.id && form.files.some(item => item.status === 'failed') ? '重试失败项' : '保存' }}</el-button>
     </template>
   </el-dialog>
+  <el-dialog v-model="groupVisible" :title="groupForm.id ? '编辑人物三视图' : '新建人物三视图'" width="620px" :close-on-click-modal="!saving" :show-close="!saving" :close-on-press-escape="!saving" @closed="closeGroup">
+    <el-form label-width="90px" :disabled="saving || groupForm.unknownCreate">
+      <el-form-item label="人物名称" required><el-input v-model="groupForm.name" maxlength="100" show-word-limit /></el-form-item>
+      <el-form-item label="图片风格" required>
+        <el-select v-model="groupForm.style" placeholder="请选择图片风格" clearable>
+          <el-option v-for="item in styles" :key="item.value" :label="item.label" :value="item.value" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="三视图" required>
+        <div class="gallery-hint">至少上传一张，可分批补传。支持 JPG、PNG、GIF、BMP，每张最大 5 MB。</div>
+        <div v-for="angle in angles" :key="angle.key" class="group-view">
+          <strong>{{ angle.label }}</strong>
+          <el-image v-if="groupForm.views[angle.key] && !groupForm.removed[angle.key]" class="thumbnail" :src="mediaUrl(groupForm.views[angle.key])" :preview-src-list="[mediaUrl(groupForm.views[angle.key])]" preview-teleported fit="cover" />
+          <span v-else>暂无图片</span>
+          <input type="file" accept="image/jpeg,image/png,image/gif,image/bmp" :disabled="groupForm.unknown[angle.key]" @change="selectGroupFile($event, angle.key)" />
+          <span v-if="groupForm.files[angle.key]">{{ groupForm.files[angle.key].name }}</span>
+          <el-button v-if="groupForm.views[angle.key] || groupForm.files[angle.key]" size="small" :disabled="groupForm.unknown[angle.key]" @click="removeGroupView(angle.key)">移除</el-button>
+          <span v-if="groupForm.unknown[angle.key]" class="gallery-hint">操作结果不确定，请关闭后刷新检查。</span>
+        </div>
+      </el-form-item>
+      <div v-if="groupForm.unknownCreate" class="gallery-hint">创建结果不确定，请关闭后检查图库，避免重复创建。</div>
+    </el-form>
+    <template #footer>
+      <el-button :disabled="saving" @click="groupVisible = false">关闭</el-button>
+      <el-button type="primary" class="black-button" :loading="saving" :disabled="groupForm.unknownCreate" @click="saveGroup">保存</el-button>
+    </template>
+  </el-dialog>
   <el-dialog v-model="batchVisible" title="批量编辑" width="520px" :close-on-click-modal="!saving" :show-close="!saving" :close-on-press-escape="!saving">
     <el-form label-width="90px" :disabled="saving">
       <div class="gallery-hint">已选择当前页 {{ selected.length }} 张图片；未选择的字段保持不变。</div>
@@ -104,6 +139,14 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import adminFetch from '@/utils/adminFetch'
 
 const BASE = '/api/v1/admin/content/gallery'
+const angles = [{ key: 'front', label: '正面' }, { key: 'side', label: '侧面' }, { key: 'back', label: '背面' }]
+const groupVisible = ref(false)
+const groupPreviewUrls = []
+function closeGroup() {
+  groupPreviewUrls.splice(0).forEach(url => URL.revokeObjectURL(url))
+  load()
+}
+const groupForm = reactive({ id: null, name: '', style: '', views: {}, files: {}, removed: {}, unknown: {}, unknownCreate: false })
 const styles = [
   { value: '2d', label: '2D风' },
   { value: '3d_anime', label: '3D 动漫风' },
@@ -151,7 +194,7 @@ async function request(url, options) {
 async function load() {
   loading.value = true
   try {
-    const params = new URLSearchParams({ pageNum: query.pageNum, pageSize: query.pageSize })
+    const params = new URLSearchParams({ pageNum: query.pageNum, pageSize: query.pageSize, includeGroups: 'true' })
     if (query.name.trim()) params.set('name', query.name.trim())
     if (query.type) params.set('type', query.type)
     if (query.style) params.set('style', query.style)
@@ -177,8 +220,91 @@ function openAdd() {
 }
 
 function openEdit(row) {
+  if (row.recordKind === 'group') return openGroup(row)
   Object.assign(form, { id: row.id, name: row.name, type: row.type, style: row.style || '', files: [] })
   dialogVisible.value = true
+}
+
+function openGroup(row) {
+  Object.assign(groupForm, { id: row?.id || null, name: row?.name || '', style: row?.style || '', views: { ...(row?.views || {}) }, files: {}, removed: {}, unknown: {}, unknownCreate: false })
+  groupVisible.value = true
+}
+
+function selectGroupFile(event, angle) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file) return
+  if (!['image/jpeg', 'image/png', 'image/gif', 'image/bmp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+    ElMessage.warning('请选择不超过 5 MB 的 JPG、PNG、GIF 或 BMP 图片')
+    return
+  }
+  groupForm.files[angle] = file
+  groupForm.removed[angle] = false
+}
+
+function removeGroupView(angle) {
+  delete groupForm.files[angle]
+  if (groupForm.views[angle]) groupForm.removed[angle] = true
+}
+
+async function saveGroup() {
+  const name = groupForm.name.trim()
+  if (!name) return ElMessage.warning('请输入人物名称')
+  if (!groupForm.style) return ElMessage.warning('请选择图片风格')
+  if (!angles.some(({ key }) => groupForm.files[key] || (groupForm.views[key] && !groupForm.removed[key]))) return ElMessage.warning('请至少保留一张视图')
+  if (Object.values(groupForm.unknown).some(Boolean)) return ElMessage.warning('部分操作结果不确定，请关闭后检查图库')
+  saving.value = true
+  try {
+    if (!groupForm.id) {
+      try {
+        const result = await request(`${BASE}/groups`, { method: 'POST', body: JSON.stringify({ name, style: groupForm.style }) })
+        if (!result.data?.id) { groupForm.unknownCreate = true; throw new Error('创建结果缺少组 ID，请检查图库') }
+        groupForm.id = result.data.id
+      } catch (error) {
+        if (error.outcomeUnknown) groupForm.unknownCreate = true
+        throw error
+      }
+    } else {
+      await request(`${BASE}/groups/${groupForm.id}`, { method: 'PUT', body: JSON.stringify({ name, style: groupForm.style }) })
+    }
+    let failed = false
+    for (const { key, label } of [...angles.filter(a => groupForm.files[a.key]), ...angles.filter(a => !groupForm.files[a.key] && groupForm.removed[a.key])]) {
+      if (!groupForm.files[key] && !groupForm.removed[key]) continue
+      const file = groupForm.files[key]
+      if (!file && failed) continue
+      try {
+        if (file) {
+          const body = new FormData()
+          body.append('file', file)
+          await request(`${BASE}/groups/${groupForm.id}/views/${key}`, { method: 'POST', body })
+          groupForm.views[key] = URL.createObjectURL(file)
+          groupPreviewUrls.push(groupForm.views[key])
+          delete groupForm.files[key]
+        } else {
+          await request(`${BASE}/groups/${groupForm.id}/views/${key}`, { method: 'DELETE' })
+          delete groupForm.views[key]
+          delete groupForm.removed[key]
+        }
+      } catch (error) {
+        failed = true
+        if (error.outcomeUnknown) groupForm.unknown[key] = true
+        ElMessage.error(`${label}操作${error.outcomeUnknown ? '结果不确定，请关闭后检查图库' : '失败：' + (error.message || '请求失败')}`)
+      }
+    }
+    if (!failed) {
+      groupVisible.value = false
+      ElMessage.success('保存成功')
+    } else {
+      ElMessage.warning('部分视图未完成，成功项已保存；可重试失败项')
+    }
+    await load()
+    const updated = list.value.find(row => row.recordKind === 'group' && row.id === groupForm.id)
+    if (updated) groupForm.views = { ...updated.views }
+  } catch (error) {
+    ElMessage.error(error.outcomeUnknown ? '操作结果不确定，请关闭后检查图库' : (error.message || '保存失败'))
+  } finally {
+    saving.value = false
+  }
 }
 
 function selectFile(event) {
@@ -203,6 +329,7 @@ function openBatchEdit() {
 }
 
 async function saveBatch() {
+  if (selected.value.some(row => row.recordKind === 'group')) return ElMessage.warning('人物组不能批量编辑')
   if (!selected.value.length) return ElMessage.warning('请选择图片')
   if (!batchForm.type && !batchForm.style) return ElMessage.warning('请选择要修改的类型或风格')
   saving.value = true
@@ -272,7 +399,7 @@ async function remove(row) {
     await ElMessageBox.confirm(`确定从图库删除“${row.name}”吗？已引用的图片文件会保留。`, '提示', { type: 'warning' })
   } catch { return }
   try {
-    await request(`${BASE}/${row.id}`, { method: 'DELETE' })
+    await request(row.recordKind === 'group' ? `${BASE}/groups/${row.id}` : `${BASE}/${row.id}`, { method: 'DELETE' })
     if (list.value.length === 1 && query.pageNum > 1) query.pageNum--
     ElMessage.success('删除成功')
     await load()
@@ -294,5 +421,10 @@ onMounted(load)
 .gallery-hint { color: #909399; font-size: 12px; line-height: 1.5; margin-top: 6px; }
 .upload-item { width: 100%; margin-top: 12px; }
 .upload-filename { overflow-wrap: anywhere; line-height: 1.5; margin-bottom: 4px; }
+.view-row { display: flex; gap: 8px; }
+.view-thumb { display: flex; flex-direction: column; align-items: center; font-size: 12px; }
+.empty-thumb { width: 64px; height: 64px; background: #f5f7fa; display: grid; place-items: center; color: #909399; }
+.group-view { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%; margin-top: 10px; }
+.group-view input { max-width: 220px; }
 .black-button { background: #25282d; border-color: #25282d; }
 </style>
