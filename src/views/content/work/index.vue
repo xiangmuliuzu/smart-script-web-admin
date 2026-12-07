@@ -143,6 +143,12 @@
               >{{ tag.tagName }}</el-tag>
             </el-descriptions-item>
             <el-descriptions-item label="价格">{{ detail.price ?? '—' }}</el-descriptions-item>
+            <el-descriptions-item label="三档定价">
+              <span v-if="detail.priceNonExclusive != null || detail.priceExclusive != null || detail.priceAdaptation != null">
+                非独家 {{ detail.priceNonExclusive ?? '—' }} / 独家 {{ detail.priceExclusive ?? '—' }} / 改编 {{ detail.priceAdaptation ?? '—' }}
+              </span>
+              <span v-else>未设置</span>
+            </el-descriptions-item>
             <el-descriptions-item label="交易类型">{{ contentEnumLabel(TRADE_TYPE, detail.tradeType) }}</el-descriptions-item>
             <el-descriptions-item label="作品状态">
               <el-tag :type="statusTagType(detail.status)" size="small">

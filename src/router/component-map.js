@@ -33,7 +33,6 @@ import ReceivedAnnouncements from '@/views/support/ReceivedAnnouncements.vue'
 import UserFeedback from '@/views/user/feedback/index.vue'
 import AiOperations from '@/views/system/AiOperations.vue'
 import VisualModels from '@/views/system/VisualModels.vue'
-import AiImageStyle from '@/views/system/AiImageStyle.vue'
 import SystemUser from '@/views/system/user/index.vue'
 import SystemRole from '@/views/system/role/index.vue'
 import SystemMenu from '@/views/system/menu/index.vue'
@@ -90,7 +89,6 @@ export const componentMap = {
   'user/feedback/index': UserFeedback,
   'system/AiOperations': AiOperations,
   'system/VisualModels': VisualModels,
-  'system/AiImageStyle': AiImageStyle,
   'welfare/WelfarePoints': WelfarePoints,
 
   'system/user/index': SystemUser,

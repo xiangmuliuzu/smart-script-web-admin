@@ -308,8 +308,10 @@
         </el-dialog>
       </el-tab-pane>
 
-      <!-- ==================== Tab 3：提示词配置 ==================== -->
+      <!-- ==================== Tab 3：提示词配置（生文提示词 + 生图画风提示词组） ==================== -->
       <el-tab-pane label="提示词配置" name="prompt">
+        <el-tabs v-model="promptSubTab" class="sub-tabs">
+          <el-tab-pane label="生文提示词" name="text">
         <div class="tab-head">
           <span class="toolbar-tip">
             这里改的是调用 AI 时真正发出去的提示词，保存即生效（无需重启）。
@@ -392,6 +394,12 @@
             />
           </div>
         </el-card>
+          </el-tab-pane>
+
+          <el-tab-pane label="生图画风提示词组" name="image" lazy>
+            <AiImageStyle />
+          </el-tab-pane>
+        </el-tabs>
 
         <!-- 编辑提示词 -->
         <el-dialog
@@ -440,6 +448,7 @@
 
 <script setup>
 import AiGallery from './AiGallery.vue'
+import AiImageStyle from './AiImageStyle.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import adminFetch from '@/utils/adminFetch'
@@ -968,6 +977,7 @@ async function handleChannelDelete(row) {
 
 /* ==================== 提示词配置 ==================== */
 const PROMPT_BASE = '/api/v1/admin/content/ai-prompt'
+const promptSubTab = ref('text')
 
 const capabilityOptions = [
   { value: 'write', label: '写作' },
