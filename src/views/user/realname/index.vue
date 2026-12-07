@@ -89,6 +89,10 @@
         <el-descriptions-item label="昵称">{{ detail.nickname }}</el-descriptions-item>
         <el-descriptions-item label="手机号">{{ detail.phoneMasked || '—' }}</el-descriptions-item>
         <el-descriptions-item label="姓名（掩码）">{{ detail.realNameMasked || '—' }}</el-descriptions-item>
+        <el-descriptions-item v-if="detail.status === 'PENDING'" label="待审真实姓名">
+          <el-button v-if="detail.pendingRealName" v-permission="['user:realname:query']" link type="primary" @click="revealName">{{ nameRevealed ? detail.pendingRealName : '点击查看' }}</el-button>
+          <span v-else>—</span>
+        </el-descriptions-item>
         <el-descriptions-item label="证件号（掩码）">{{ detail.idNumberMasked || '—' }}</el-descriptions-item>
         <el-descriptions-item label="身份证材料"><template v-if="detail.materialRefs?.length"><el-button v-for="(_, index) in detail.materialRefs" :key="index" link type="primary" :disabled="downloading" @click="downloadMaterial(index)">{{ detail.materialRefs.length === 1 ? '下载历史材料' : index === 0 ? '下载正面' : '下载反面' }}</el-button></template><span v-else>无材料</span></el-descriptions-item>
         <el-descriptions-item label="状态">{{ statusLabel(detail.status) }}</el-descriptions-item>
@@ -123,6 +127,9 @@ const filterForm = reactive({ status: '', keyword: '' })
 const detailVisible = ref(false)
 const detail = ref(null)
 const detailForbidden = ref(false)
+const nameRevealed = ref(false)
+// 待审姓名默认折叠：审核时点开查看，避免打开详情就暴露明文姓名
+function revealName() { nameRevealed.value = true }
 const saving = ref(false)
 const downloading = ref(false)
 
@@ -195,6 +202,7 @@ async function fetchDetail(applicationId) {
 async function openDetail(row) {
   detail.value = null
   detailForbidden.value = false
+  nameRevealed.value = false
   detailVisible.value = true
   try {
     detail.value = await fetchDetail(row.applicationId)
