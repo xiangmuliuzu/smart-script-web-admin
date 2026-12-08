@@ -101,7 +101,7 @@
               size="small"
               type="primary"
               @click="openAudit(row)"
-            >发布审核</el-button>
+            >审核</el-button>
             <el-button size="small" @click="handleViewDetail(row)">查看详情</el-button>
             <el-button size="small" @click="handleOpenOperation(row)">运营详情</el-button>
             <el-button
@@ -376,7 +376,7 @@
     </el-dialog>
 
     <!-- 发布审核：需求方自助提交的单落在待审核，通过才进任务广场，驳回后由需求方修改重交 -->
-    <el-dialog v-model="auditVisible" title="发布审核" width="620px">
+    <el-dialog v-model="auditVisible" title="审核" width="620px">
       <div v-if="auditRow" class="audit-brief">
         <div class="audit-brief-title">{{ auditRow.title }}</div>
         <div class="audit-brief-meta">

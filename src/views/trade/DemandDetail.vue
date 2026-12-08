@@ -1,6 +1,6 @@
 <template>
   <PageContainer>
-    <PageHeader title="任务运营详情" description="任务全貌、逐轮验收、交付正文核对与延时处理（需求方自助发布的单在此核对轮次与预算，发布审核入口在任务列表）">
+    <PageHeader title="任务运营详情" description="任务全貌、逐轮验收、交付正文核对与延时处理（需求方自助发布的单在此核对轮次与预算，审核入口在任务列表）">
       <template #actions>
         <el-button @click="goBack">返回任务列表</el-button>
         <el-button :loading="loading" @click="loadAll">刷新</el-button>
