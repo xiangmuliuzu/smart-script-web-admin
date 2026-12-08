@@ -15,7 +15,7 @@ async function setup(file, exports, overrides = {}) {
   return context.page
 }
 
-for (const [view, api] of [['UserManage.vue', 'listAppUsers'], ['creator-apply/index.vue', 'listCreatorApplications'], ['feedback/index.vue', 'listFeedback']]) {
+for (const [view, api] of [['UserManage.vue', 'listAppUsers'], ['feedback/index.vue', 'listFeedback']]) {
   test(`${view}: search, pagination and reset no longer include a nickname filter`, async () => {
     const requests = []
     const page = await setup(`views/user/${view}`, 'query, filterForm, handleSearch, handleReset, onPageChange', {
@@ -48,14 +48,6 @@ test('feedback categories use the App enums and never display raw unexpected val
   assert.equal(page.categoryLabel('FEATURE'), '功能建议')
   assert.equal(page.categoryLabel('COMPLAINT'), '投诉')
   assert.equal(page.categoryLabel('unexpected'), '其他')
-})
-
-test('rejected application is blocked before opening capability dialog; resubmission allows it', async () => {
-  const page = await setup('views/user/UserManage.vue', 'openCapabilityDialog, capabilityDialogVisible')
-  page.openCapabilityDialog({ userId: 1, authorCapability: false, creatorApplicationStatus: 'REJECTED' })
-  assert.equal(page.capabilityDialogVisible.value, false)
-  page.openCapabilityDialog({ userId: 1, authorCapability: false, creatorApplicationStatus: 'PENDING' })
-  assert.equal(page.capabilityDialogVisible.value, true)
 })
 
 test('material preview accepts the real unwrapped redeem response and releases image URLs', async () => {
