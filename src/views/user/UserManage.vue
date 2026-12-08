@@ -2,20 +2,13 @@
   <div class="user-manage-container">
     <!-- 页面标题 -->
     <div class="page-header">
-      <h2 class="page-title">用户与创作者管理</h2>
+      <h2 class="page-title">App 用户管理</h2>
       <!-- 契约未定义添加/导出接口，故不显示对应按钮，避免出现无效入口 -->
     </div>
 
     <!-- 筛选栏 -->
     <el-card class="filter-card">
       <el-form :inline="true" :model="filterForm" class="filter-form">
-        <el-form-item>
-          <el-select v-model="filterForm.authorCapability" placeholder="全部作者能力" style="width: 150px" clearable @change="handleSearch">
-            <el-option label="全部作者能力" value="" />
-            <el-option label="已开通" :value="true" />
-            <el-option label="未开通" :value="false" />
-          </el-select>
-        </el-form-item>
         <el-form-item>
           <el-select v-model="filterForm.status" placeholder="全部状态" style="width: 140px" clearable @change="handleSearch">
             <el-option label="全部状态" value="" />
@@ -53,10 +46,10 @@
       <el-table :data="userList" style="width: 100%" v-loading="loading">
         <el-table-column prop="userId" label="ID" width="90" />
         <el-table-column prop="nickname" label="昵称" min-width="150" show-overflow-tooltip />
-        <el-table-column label="用户角色" width="100">
+        <el-table-column label="创作权限" width="100">
           <template #default="{ row }">
-            <el-tag :type="row.authorCapability ? 'success' : 'info'" size="small">
-              {{ row.authorCapability ? '创作者' : '收购方' }}
+            <el-tag :type="row.realNameStatus === 'APPROVED' ? 'success' : 'info'" size="small">
+              {{ row.realNameStatus === 'APPROVED' ? '可创作' : '未实名' }}
             </el-tag>
           </template>
         </el-table-column>
@@ -81,13 +74,7 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="operatorName" label="操作人" width="120">
-          <template #default="{ row }">{{ row.operatorName || '—' }}</template>
-        </el-table-column>
-        <el-table-column label="更新时间" width="170">
-          <template #default="{ row }">{{ formatTime(row.updatedAt) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="230" fixed="right">
+        <el-table-column label="操作" width="170" fixed="right">
           <template #default="{ row }">
             <div class="action-buttons">
               <el-button
@@ -95,14 +82,6 @@
                 size="small"
                 @click="handleDetail(row)"
               >详情</el-button>
-              <el-button
-                v-permission="['user:creator:update']"
-                size="small"
-                :loading="creatorBusyId === row.userId"
-                :disabled="!row.authorCapability && row.creatorApplicationStatus === 'REJECTED'"
-                :title="row.creatorApplicationStatus === 'REJECTED' ? '申请已驳回，请用户重新提交申请' : ''"
-                @click="openCapabilityDialog(row)"
-              >{{ row.authorCapability ? '关闭' : row.creatorApplicationStatus === 'REJECTED' ? '已驳回' : '开通' }}</el-button>
               <el-button
                 v-permission="['user:app:status']"
                 :type="row.status === '0' ? 'danger' : 'success'"
@@ -139,7 +118,6 @@
       <el-descriptions v-if="detail" :column="1" border>
         <el-descriptions-item label="用户 ID">{{ detail.userId }}</el-descriptions-item>
         <el-descriptions-item label="昵称">{{ detail.nickname }}</el-descriptions-item>
-        <el-descriptions-item label="用户角色">{{ detail.authorCapability ? '创作者' : '收购方' }}</el-descriptions-item>
         <el-descriptions-item label="手机号">{{ detail.phoneMasked || '—' }}</el-descriptions-item>
         <el-descriptions-item label="状态">
           {{ detail.status === '0' ? '正常' : '停用' }}
@@ -147,33 +125,14 @@
         <el-descriptions-item label="实名状态">
           {{ detail.realNameStatus ? realNameLabel(detail.realNameStatus) : '—' }}
         </el-descriptions-item>
-        <el-descriptions-item label="作者能力">
-          {{ detail.authorCapability ? '已开通' : '未开通' }}
+        <el-descriptions-item label="创作权限">
+          {{ detail.realNameStatus === 'APPROVED' ? '已通过实名，可创作' : '实名未通过，暂不可创作' }}
         </el-descriptions-item>
         <el-descriptions-item label="注册时间">{{ formatTime(detail.createTime) }}</el-descriptions-item>
         <el-descriptions-item label="最近登录">{{ formatTime(detail.lastLoginTime) }}</el-descriptions-item>
       </el-descriptions>
       <template #footer>
         <el-button @click="detailVisible = false">关闭</el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 作者能力变更 -->
-    <el-dialog v-model="capabilityDialogVisible" title="作者能力变更" width="480px" :close-on-click-modal="!saving" :close-on-press-escape="!saving" :show-close="!saving">
-      <el-form label-width="80px">
-        <el-form-item label="用户">
-          {{ capabilityTarget ? `${capabilityTarget.nickname}（ID ${capabilityTarget.userId}）` : '' }}
-        </el-form-item>
-        <el-form-item label="操作">
-          {{ capabilityForm.enabled ? '开通作者能力' : '关闭作者能力' }}
-        </el-form-item>
-        <el-form-item label="原因" required>
-          <el-input v-model="capabilityForm.reason" type="textarea" :rows="2" placeholder="请填写变更原因" maxlength="255" show-word-limit :disabled="saving" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button :disabled="saving" @click="capabilityDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="submitCapability">确定</el-button>
       </template>
     </el-dialog>
   </div>
@@ -187,11 +146,9 @@ import {
   getAppUser,
   changeAppUserStatus
 } from '@/api/user/appUser'
-import { updateAuthorCapability } from '@/api/user/author'
 
 /* ---------------- 用户列表 ---------------- */
 const loading = ref(false)
-const saving = ref(false)
 const userList = ref([])
 const total = ref(0)
 const errorText = ref('')
@@ -202,25 +159,17 @@ const query = reactive({
   pageSize: 10,
   keyword: '',
   status: '',
-  realNameStatus: '',
-  authorCapability: ''
+  realNameStatus: ''
 })
 const filterForm = reactive({
   keyword: '',
   status: '',
-  realNameStatus: '',
-  authorCapability: ''
+  realNameStatus: ''
 })
-
-/* ---------------- 创作者能力 ---------------- */
-const creatorBusyId = ref(null)
 
 /* ---------------- 弹窗状态 ---------------- */
 const detailVisible = ref(false)
 const detail = ref(null)
-const capabilityDialogVisible = ref(false)
-const capabilityTarget = ref(null)
-const capabilityForm = reactive({ enabled: true, reason: '' })
 
 function realNameLabel(status) {
   if (status === 'PENDING') return '待审核'
@@ -253,8 +202,7 @@ async function loadUsers() {
       pageSize: query.pageSize,
       keyword: query.keyword || undefined,
       status: query.status || undefined,
-      realNameStatus: query.realNameStatus || undefined,
-      authorCapability: query.authorCapability === '' ? undefined : query.authorCapability
+      realNameStatus: query.realNameStatus || undefined
     })
     if (requestId !== loadRequestId) return
     userList.value = res?.rows || []
@@ -273,7 +221,6 @@ function handleSearch() {
   query.keyword = filterForm.keyword.trim()
   query.status = filterForm.status
   query.realNameStatus = filterForm.realNameStatus
-  query.authorCapability = filterForm.authorCapability ?? ''
   query.pageNum = 1
   loadUsers()
 }
@@ -282,7 +229,6 @@ function handleReset() {
   filterForm.keyword = ''
   filterForm.status = ''
   filterForm.realNameStatus = ''
-  filterForm.authorCapability = ''
   handleSearch()
 }
 
@@ -331,43 +277,6 @@ async function handleToggleStatus(row) {
     ElMessage.error(e?.message || `${action}失败`)
   } finally {
     statusBusyId.value = null
-  }
-}
-
-function openCapabilityDialog(row) {
-  if (saving.value) return
-  if (!row.authorCapability && row.creatorApplicationStatus === 'REJECTED') {
-    ElMessage.warning('申请已驳回，请用户重新提交申请')
-    return
-  }
-  capabilityTarget.value = row
-  capabilityForm.enabled = !row.authorCapability
-  capabilityForm.reason = ''
-  capabilityDialogVisible.value = true
-}
-
-async function submitCapability() {
-  if (saving.value) return
-  if (!capabilityForm.reason.trim()) {
-    ElMessage.warning('原因必填')
-    return
-  }
-  saving.value = true
-  creatorBusyId.value = capabilityTarget.value.userId
-  try {
-    const res = await updateAuthorCapability(capabilityTarget.value.userId, {
-      enabled: capabilityForm.enabled,
-      reason: capabilityForm.reason.trim()
-    })
-    const changed = res?.data?.changed
-    ElMessage.success(changed === false ? '状态未变化，无重复变更' : '作者能力已更新')
-    capabilityDialogVisible.value = false
-    await loadUsers()
-  } catch (e) {
-    ElMessage.error(e?.message || '操作失败')
-  } finally {
-    saving.value = false
-    creatorBusyId.value = null
   }
 }
 

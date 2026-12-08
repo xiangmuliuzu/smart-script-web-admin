@@ -186,8 +186,7 @@ const AUDIT_QUICK_DEFAULTS = [
   { title: '作品审核', label: '待审核', route: '/copyright/ai-review/review', count: 0 },
   { title: '印章审核', label: '待审核', route: '/copyright/seals', count: 0 },
   { title: '提现审核', label: '待审核', route: '/copyright/withdraw-review', count: 0 },
-  { title: '实名审核', label: '待审核', route: '/appuser/realname', count: 0 },
-  { title: '创作者审核', label: '待审核', route: '/appuser/creator-apply', count: 0 }
+  { title: '实名审核', label: '待审核', route: '/appuser/realname', count: 0 }
 ]
 
 const loading = ref(false)
@@ -228,7 +227,7 @@ const metrics = computed(() => {
       label: '用户',
       value: users.total ?? 0,
       icon: User,
-      parts: [{ label: '创作者', value: users.creators ?? 0, color: C.teal }]
+      parts: [{ label: '已实名', value: users.creators ?? 0, color: C.teal }]
     },
     {
       key: 'works',
