@@ -143,10 +143,12 @@
               >{{ tag.tagName }}</el-tag>
             </el-descriptions-item>
             <el-descriptions-item label="价格">{{ detail.price ?? '—' }}</el-descriptions-item>
-            <el-descriptions-item label="三档定价">
-              <span v-if="detail.priceNonExclusive != null || detail.priceExclusive != null || detail.priceAdaptation != null">
-                非独家 {{ detail.priceNonExclusive ?? '—' }} / 独家 {{ detail.priceExclusive ?? '—' }} / 改编 {{ detail.priceAdaptation ?? '—' }}
-              </span>
+            <el-descriptions-item label="授权定价">
+              <template v-if="licenseTierRows.length">
+                <div v-for="tier in licenseTierRows" :key="tier.licenseKey">
+                  {{ tier.licenseName || tier.licenseKey }}：{{ tier.price ?? '—' }}
+                </div>
+              </template>
               <span v-else>未设置</span>
             </el-descriptions-item>
             <el-descriptions-item label="交易类型">{{ contentEnumLabel(TRADE_TYPE, detail.tradeType) }}</el-descriptions-item>
@@ -250,7 +252,7 @@
 </template>
 
 <script setup>
-import { reactive, ref, onMounted, watch } from 'vue'
+import { reactive, ref, computed, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import PageContainer from '@/components/PageContainer.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -397,6 +399,16 @@ function handleAllReset() {
 
 const detailDialog = reactive({ visible: false, loading: false })
 const detail = reactive({})
+// 作者自定义授权档位优先（后端已回填）；旧数据用三列内置价格兜底展示。
+const licenseTierRows = computed(() => {
+  const list = Array.isArray(detail.licensePrices) ? detail.licensePrices : []
+  if (list.length) return list.filter((tier) => tier && tier.licenseKey)
+  return [
+    { licenseKey: 'non_exclusive', licenseName: '非独家授权', price: detail.priceNonExclusive },
+    { licenseKey: 'exclusive', licenseName: '独家授权', price: detail.priceExclusive },
+    { licenseKey: 'adaptation', licenseName: '改编授权', price: detail.priceAdaptation }
+  ].filter((tier) => tier.price != null)
+})
 async function openDetail(row) {
   detailDialog.visible = true
   detailDialog.loading = true
