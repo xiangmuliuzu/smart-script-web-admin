@@ -51,6 +51,7 @@
         <el-input v-model="form.remark" maxlength="255" show-word-limit placeholder="选填，展示给用户端下拉提示时可参考" />
       </el-form-item>
       <el-divider content-position="left">提示词组</el-divider>
+      <div class="prompt-note" v-text="tailHint"></div>
       <div v-for="slot in promptSlots" :key="slot.key" class="prompt-slot">
         <div class="prompt-label">
           {{ slot.label }}
@@ -74,12 +75,15 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import adminFetch from '@/utils/adminFetch'
 
 const BASE = '/api/v1/admin/content/ai-style'
+// 画风与补充要求由用户端渲染后追加，模板不再承载这两个占位符（写成整行时留空会吃掉整条提示词）。
+const tailHint = '「整体画风」「补充要求」由用户端在生成时自动追加到提示词末尾，模板里无需写 '
+  + '{' + '{style}' + '} / ' + '{' + '{notes}' + '}。'
 const promptSlots = [
-  { key: 'ai.image.character_front', label: '人物·正面定稿', shortName: '人物正面', rows: 5, variables: 'name / meta / appearance / viewCaption / direction / style / notes' },
-  { key: 'ai.image.character_ref', label: '人物·侧/背（参考正面）', shortName: '人物侧背', rows: 5, variables: 'name / meta / appearance / viewCaption / direction / style / notes' },
+  { key: 'ai.image.character_front', label: '人物·正面定稿', shortName: '人物正面', rows: 5, variables: 'name / meta / appearance / viewCaption / direction' },
+  { key: 'ai.image.character_ref', label: '人物·侧/背（参考正面）', shortName: '人物侧背', rows: 5, variables: 'name / meta / appearance / viewCaption / direction' },
   { key: 'ai.image.character_negative', label: '人物·负向词', shortName: '人物负向', rows: 2, variables: '' },
-  { key: 'ai.image.item_front', label: '道具·主视定稿', shortName: '道具主视', rows: 5, variables: 'name / desc / state / viewCaption / direction / style / notes' },
-  { key: 'ai.image.item_ref', label: '道具·侧/背（参考主视）', shortName: '道具侧背', rows: 5, variables: 'name / desc / state / viewCaption / direction / style / notes' },
+  { key: 'ai.image.item_front', label: '道具·主视定稿', shortName: '道具主视', rows: 5, variables: 'name / desc / state / viewCaption / direction' },
+  { key: 'ai.image.item_ref', label: '道具·侧/背（参考主视）', shortName: '道具侧背', rows: 5, variables: 'name / desc / state / viewCaption / direction' },
   { key: 'ai.image.item_negative', label: '道具·负向词', shortName: '道具负向', rows: 2, variables: '' }
 ]
 const query = reactive({ name: '' })
@@ -235,6 +239,12 @@ onMounted(load)
 }
 .prompt-slot {
   margin-bottom: 14px;
+}
+.prompt-note {
+  margin: -6px 0 12px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.6;
 }
 .prompt-label {
   display: flex;
