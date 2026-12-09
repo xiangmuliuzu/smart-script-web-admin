@@ -124,8 +124,8 @@
           </el-table-column>
         </TableCard>
 
-        <el-dialog v-model="detailDialog.visible" title="作品详情" width="720px">
-          <el-descriptions v-loading="detailDialog.loading" :column="2" border>
+        <el-dialog v-model="detailDialog.visible" title="作品详情" width="720px" top="6vh" class="work-detail-dialog">
+          <el-descriptions v-loading="detailDialog.loading" :column="2" border label-width="96px">
             <el-descriptions-item label="作品标题" :span="2">{{ detail.title || '—' }}</el-descriptions-item>
             <el-descriptions-item label="作者">{{ detail.authorName || '—' }}</el-descriptions-item>
             <el-descriptions-item label="频道">
@@ -232,8 +232,8 @@
           <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag size="small">{{ storyboardStatusText(row.status) }}</el-tag></template></el-table-column>
           <el-table-column label="操作" width="150" fixed="right"><template #default="{ row }"><el-button size="small" @click="openStoryboard(row)">详情</el-button><el-button type="danger" link size="small" @click="deleteStoryboardRow(row)">删除</el-button></template></el-table-column>
         </TableCard>
-        <el-dialog v-model="storyboardDialog.visible" title="分镜详情" width="760px">
-          <el-descriptions v-loading="storyboardDialog.loading" :column="2" border>
+        <el-dialog v-model="storyboardDialog.visible" title="分镜详情" width="760px" top="6vh" class="work-detail-dialog">
+          <el-descriptions v-loading="storyboardDialog.loading" :column="2" border label-width="96px">
             <el-descriptions-item label="分镜标题" :span="2">{{ storyboardDetail.chapterTitle || storyboardDetail.title || '—' }}</el-descriptions-item>
             <el-descriptions-item label="关联作品">{{ storyboardDetail.workTitle || '—' }}</el-descriptions-item>
             <el-descriptions-item label="关联章节">{{ storyboardDetail.chapterTitle || '作品级分镜' }}</el-descriptions-item>
@@ -509,6 +509,24 @@ async function loadTagOptions(keyword = '') {
   white-space: pre-wrap;
   line-height: 1.7;
   color: #303133;
+}
+/* 详情弹窗整体压紧到一屏内：收窄行高与内边距，标签列给足宽度防止竖排；
+   内容特别长（如长简介）时也只在弹窗体内滚动，不撑出屏幕。 */
+.work-detail-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 48px);
+}
+.work-detail-dialog :deep(.el-dialog__body) {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  overflow-y: auto;
+}
+.work-detail-dialog :deep(.el-descriptions__cell) {
+  padding: 7px 12px;
+}
+.work-detail-dialog :deep(.el-descriptions__label) {
+  white-space: nowrap;
 }
 </style>
 
