@@ -78,6 +78,8 @@ const BASE = '/api/v1/admin/content/ai-style'
 // 画风与补充要求由用户端渲染后追加，模板不再承载这两个占位符（写成整行时留空会吃掉整条提示词）。
 const tailHint = '「整体画风」「补充要求」由用户端在生成时自动追加到提示词末尾，模板里无需写 '
   + '{' + '{style}' + '} / ' + '{' + '{notes}' + '}。'
+  + ' 构图要求请写在提示词开头（模型对开头最敏感），用「远景全身镜头 + 人物占比 + 上下留白百分比」这类正面可执行描述，'
+  + '只写「严禁裁切」效果差；用户端不再出图后判裁切重画，一张就是一张额度。'
 const promptSlots = [
   { key: 'ai.image.character_front', label: '人物·正面定稿', shortName: '人物正面', rows: 5, variables: 'name / meta / appearance / viewCaption / direction' },
   { key: 'ai.image.character_ref', label: '人物·侧/背（参考正面）', shortName: '人物侧背', rows: 5, variables: 'name / meta / appearance / viewCaption / direction' },
