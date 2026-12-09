@@ -307,6 +307,9 @@
           </template>
         </el-dialog>
       </el-tab-pane>
+      <el-tab-pane label="生视频模型" name="visual-model" lazy>
+        <VideoModelConfig />
+      </el-tab-pane>
 
       <!-- ==================== Tab 3：提示词配置（生文提示词 + 生图画风提示词组） ==================== -->
       <el-tab-pane label="提示词配置" name="prompt">
@@ -399,6 +402,10 @@
           <el-tab-pane label="生图画风提示词组" name="image" lazy>
             <AiImageStyle />
           </el-tab-pane>
+
+          <el-tab-pane label="生视频风格模板" name="video" lazy>
+            <VideoStyleTemplate />
+          </el-tab-pane>
         </el-tabs>
 
         <!-- 编辑提示词 -->
@@ -449,6 +456,8 @@
 <script setup>
 import AiGallery from './AiGallery.vue'
 import AiImageStyle from './AiImageStyle.vue'
+import VideoStyleTemplate from './VideoStyleTemplate.vue'
+import VideoModelConfig from './VideoModelConfig.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import adminFetch from '@/utils/adminFetch'
