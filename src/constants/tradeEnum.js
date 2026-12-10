@@ -27,6 +27,22 @@ export const ORDER_STATUS = [
   { value: 'refunded', label: '已退款', tagType: 'danger' }
 ]
 
+/** 订单类型（sys_order.order_type）。推广单不落订单表，由订单管理页并入展示 */
+export const ORDER_TYPE = [
+  { value: 'inquiry', label: '询盘订单', tagType: 'info' },
+  { value: 'quote', label: '报价订单', tagType: 'primary' },
+  { value: 'direct', label: '直购订单', tagType: 'success' }
+]
+
+/** 推广单状态（sys_promotion_application.status，approved 是否过期由后端派生「已失效」） */
+export const PROMOTION_STATUS = [
+  { value: 'pending', label: '待审核', tagType: 'warning' },
+  { value: 'approved', label: '待支付', tagType: 'primary' },
+  { value: 'paid', label: '已支付', tagType: 'success' },
+  { value: 'rejected', label: '已驳回', tagType: 'danger' },
+  { value: 'cancelled', label: '已取消', tagType: 'info' }
+]
+
 /** 合作方类型（接口 2.35） */
 export const PARTNER_TYPE = [
   { value: 'investor', label: '投资方' },
@@ -239,6 +255,8 @@ export const WORK_STATUS = [
 /** 枚举注册表：StatusTag 按 type 名查表 */
 export const ENUM_REGISTRY = {
   order: ORDER_STATUS,
+  orderType: ORDER_TYPE,
+  promotionStatus: PROMOTION_STATUS,
   inquiry: INQUIRY_STATUS,
   quote: QUOTE_STATUS,
   quoterRole: QUOTER_ROLE,
