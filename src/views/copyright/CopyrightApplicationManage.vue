@@ -1130,7 +1130,9 @@ const supplementStatusLabel = (status) => {
 }
 
 // 解析URL字符串（支持逗号分隔、JSON字符串数组、JSON对象数组格式）
-/** 解析材料字段为 { url, filename }[]，兼容 JSON 对象数组 / 字符串数组 / 逗号分隔 */
+/** 解析材料字段为 { url, filename }[]，兼容 JSON 对象数组 / 字符串数组 / 逗号分隔；
+ *  存量补正拼接双段文本（旧 mergeMaterials 用标记拼两段 JSON）与双重编码需先拆段再解析，
+ *  否则整段 parse 失败走逗号硬切会把 JSON 残片当文件名展示（与用户端 copyrightMaterialItems 同口径）。 */
 const parseMaterials = (urlString) => {
   if (!urlString) return []
 
@@ -1141,27 +1143,38 @@ const parseMaterials = (urlString) => {
     return { url: trimmed, filename: name }
   }
 
-  try {
-    const parsed = JSON.parse(urlString)
-    if (Array.isArray(parsed)) {
-      return parsed.map((item) => {
-        if (typeof item === 'object' && item !== null && item.url) {
-          return toItem(item.url, item.filename || item.name)
-        }
-        if (typeof item === 'string') {
-          return toItem(item)
-        }
-        return null
-      }).filter(Boolean)
+  const flatten = (value) => {
+    const text = String(value ?? '').trim()
+    if (!text) return []
+    try {
+      const parsed = JSON.parse(text)
+      if (Array.isArray(parsed)) {
+        return parsed.flatMap((item) => {
+          if (typeof item === 'object' && item !== null && item.url) {
+            const mapped = toItem(item.url, item.filename || item.name)
+            return mapped ? [mapped] : []
+          }
+          if (typeof item === 'string') {
+            const mapped = toItem(item)
+            return mapped ? [mapped] : []
+          }
+          return []
+        })
+      }
+      if (typeof parsed === 'string') return flatten(parsed)
+      if (parsed && typeof parsed === 'object' && parsed.url) {
+        const mapped = toItem(parsed.url, parsed.filename || parsed.name)
+        return mapped ? [mapped] : []
+      }
+    } catch (e) {
+      // 不是单段 JSON：继续按补正拼接标记分段 / 逗号分隔兜底
     }
-  } catch (e) {
-    // 不是 JSON，按逗号分隔
+    const segments = text.split(/\n?--- supplement ---\n?/)
+    if (segments.length > 1) return segments.flatMap(flatten)
+    return text.split(',').map((url) => toItem(url)).filter(Boolean)
   }
 
-  return String(urlString)
-    .split(',')
-    .map((url) => toItem(url))
-    .filter(Boolean)
+  return flatten(urlString)
 }
 
 // 判断是否有任何申请材料
