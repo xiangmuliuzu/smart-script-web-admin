@@ -129,19 +129,22 @@
         <el-table-column label="申请原因" min-width="200">
           <template #default="{ row }">{{ row.extendReason || '-' }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
-            <el-button
-              v-if="hasDeliverable(row)"
-              size="small"
-              link
-              type="primary"
-              @click="openDeliverable(row)"
-            >查看交付</el-button>
-            <template v-if="row.status === 'submitted' && canReview">
-              <el-button size="small" link type="success" @click="openReview(row, true)">通过验收</el-button>
-              <el-button size="small" link type="danger" @click="openReview(row, false)">驳回重交</el-button>
-            </template>
+            <div class="stage-actions">
+              <el-button
+                v-if="hasDeliverable(row)"
+                size="small"
+                link
+                type="primary"
+                @click="openDeliverable(row)"
+              >查看交付</el-button>
+              <template v-if="row.status === 'submitted' && canReview">
+                <el-button size="small" link type="success" @click="openReview(row, true)">通过验收</el-button>
+                <el-button size="small" link type="danger" @click="openReview(row, false)">驳回重交</el-button>
+              </template>
+              <span v-if="!hasDeliverable(row) && !(row.status === 'submitted' && canReview)" class="text-muted">-</span>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -628,6 +631,17 @@ onMounted(loadAll)
 
 .round-alert {
   margin-bottom: 12px;
+}
+
+.stage-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.stage-actions .el-button + .el-button {
+  margin-left: 0;
 }
 
 .deliverable-alert {
