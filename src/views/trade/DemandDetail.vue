@@ -86,10 +86,11 @@
             <el-tag :type="stageTagType(row.status)" size="small">{{ enumLabel('demandStage', row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="计时" width="180">
+        <el-table-column label="计时" width="200">
           <template #default="{ row }">
             <div>起：{{ row.startedAt || '-' }}</div>
-            <div>止：{{ row.dueAt || '-' }}</div>
+            <div>止：{{ row.dueAt || '-' }}<template v-if="timerView(row)">（审核结束后顺延）</template></div>
+            <div v-if="timerView(row)" class="sub-text">{{ timerView(row) }}</div>
           </template>
         </el-table-column>
         <el-table-column label="交付物" min-width="180">
@@ -142,6 +143,8 @@
               <el-button size="small" link type="success" @click="openReview(row, true)">通过验收</el-button>
               <el-button size="small" link type="danger" @click="openReview(row, false)">驳回重交</el-button>
             </template>
+            <!-- 审核暂停的轮次也要能延时：运营常在验收时才决定再给创作者多久 -->
+            <el-button v-if="canSelfExtend(row)" size="small" link type="warning" @click="openSelfExtend(row)">自主延时</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -446,13 +449,33 @@ function hasDeliverable(row) {
   return !!(row.workId || row.deliverableUrl || row.deliverableDesc)
 }
 
-/** 自主延时只对「已激活计时且无待处理申请」的进行中轮次开放 */
+/** 自主延时对「已激活计时、未验收通过、无待处理延时申请」的轮次开放。
+ *  审核暂停（AI 审核中/待人工验收）也可延：审核耗时的补时按提交/审核完成这两个固定时间点计算，
+ *  与这里顺延 due_at 不重叠，不会出现双重顺延；有待处理申请时才需要挡，避免一次动作叠两次。 */
 function canSelfExtend(row) {
   return canEdit.value
     && detail.value.status === 'in_progress'
-    && row.status === 'pending'
+    && ['pending', 'rejected', 'submitted', 'ai_reviewing'].includes(row.status)
     && !!row.startedAt
-    && !row.extendStatus
+    && row.extendStatus !== 'pending'
+}
+
+/** 审核暂停期间 due_at 不再走动（审核耗时在恢复计时时才补回），此处给出冻结的剩余时限，
+ *  否则表格里的止时间会一路落后于当下，看着像已逾期。 */
+function timerView(row) {
+  if (!row.dueAt || !['submitted', 'ai_reviewing'].includes(row.status)) return ''
+  const pauseAt = row.status === 'ai_reviewing'
+    ? (row.submittedAt || row.aiReviewedAt)
+    : (row.aiReviewedAt || row.submittedAt)
+  if (!pauseAt) return ''
+  const toTime = value => new Date(String(value).replace(/-/g, '/')).getTime()
+  const minutes = Math.floor((toTime(row.dueAt) - toTime(pauseAt)) / 60000)
+  if (Number.isNaN(minutes)) return ''
+  if (minutes <= 0) return '计时已暂停（本轮时限已用完）'
+  const days = Math.floor(minutes / 1440)
+  const hours = Math.floor((minutes % 1440) / 60)
+  const left = days > 0 ? `${days} 天 ${hours} 小时` : hours > 0 ? `${hours} 小时 ${minutes % 60} 分` : `${minutes} 分`
+  return `计时已暂停，剩余 ${left}`
 }
 
 const selfExtendStages = computed(() => stages.value.filter(canSelfExtend))

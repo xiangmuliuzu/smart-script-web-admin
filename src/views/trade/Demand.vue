@@ -160,7 +160,11 @@
           <el-descriptions-item label="联系方式">{{ detail.contactInfo }}</el-descriptions-item>
           <el-descriptions-item label="接单人">{{ detail.acceptedCreatorName || (detail.acceptedCreatorId ? '#' + detail.acceptedCreatorId : '-') }}</el-descriptions-item>
           <el-descriptions-item label="接单时间">{{ detail.acceptedAt || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="应完成时间">{{ detail.dueAt || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="应完成时间">
+            {{ detail.dueAt || '-' }}
+            <!-- 审核暂停期间 due_at 不前进（审核耗时在恢复计时时才补回），旧值不代表已到期 -->
+            <el-tag v-if="detail.roundPauseAt" type="info" size="small" style="margin-left:6px">验收中·计时已暂停</el-tag>
+          </el-descriptions-item>
           <el-descriptions-item label="是否逾期">
             <el-tag v-if="detail.overdue" type="danger" size="small">已逾期</el-tag>
             <span v-else>否</span>
