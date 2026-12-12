@@ -17,3 +17,21 @@ export default function adminFetch(url, options = {}) {
   }
   return fetch(url, { ...options, headers })
 }
+
+export async function adminFetchJson(url, options, fetcher = adminFetch) {
+  let response
+  let result
+  try {
+    response = await fetcher(url, options)
+    result = await response.json()
+  } catch (error) {
+    error.outcomeUnknown = true
+    throw error
+  }
+  if (!response.ok || result.code !== 200) {
+    const error = new Error(result.msg || '请求失败')
+    error.outcomeUnknown = response.status >= 500 || Number(result.code) >= 500
+    throw error
+  }
+  return result
+}

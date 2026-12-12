@@ -97,5 +97,3 @@ export const usePermissionStore = defineStore('permission', {
     }
   }
 })
-
-export default usePermissionStore

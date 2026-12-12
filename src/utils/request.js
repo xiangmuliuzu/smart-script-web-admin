@@ -137,8 +137,4 @@ const responseErrorInterceptor = error => {
   instance.interceptors.response.use(responseInterceptor, responseErrorInterceptor)
 })
 
-export function resetLoginRedirectFlag() {
-  redirectingToLogin = false
-}
-
 export default request

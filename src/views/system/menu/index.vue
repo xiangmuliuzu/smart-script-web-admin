@@ -94,7 +94,7 @@
 <script setup>
 import { reactive, ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listMenu, getMenu, addMenu, updateMenu, delMenu } from '@/api/system/menu'
+import { listMenu, addMenu, updateMenu, delMenu } from '@/api/system/menu'
 import { buildTree } from '@/utils/tree'
 
 const loading = ref(false)

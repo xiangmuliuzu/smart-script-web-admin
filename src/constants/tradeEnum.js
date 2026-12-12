@@ -43,20 +43,6 @@ export const PROMOTION_STATUS = [
   { value: 'cancelled', label: '已取消', tagType: 'info' }
 ]
 
-/** 合作方类型（接口 2.35） */
-export const PARTNER_TYPE = [
-  { value: 'investor', label: '投资方' },
-  { value: 'studio', label: '制作机构' },
-  { value: 'platform', label: '发行平台' }
-]
-
-/** 合作方状态 */
-export const PARTNER_STATUS = [
-  { value: 'active', label: '正常', tagType: 'success' },
-  { value: 'inactive', label: '停用', tagType: 'info' },
-  { value: 'pending', label: '待审核', tagType: 'warning' }
-]
-
 /**
  * 授权类型（接口 2.25 仅给出示例值 exclusive，未列举全集）。
  * 注意文档为下划线 non_exclusive，非连字符。
@@ -71,13 +57,6 @@ export const LICENSE_TYPE = [
   { value: 'exclusive', label: '独家' },
   { value: 'non_exclusive', label: '非独家' },
   { value: 'adaptation', label: '改编' }
-]
-
-/** 商务跟进状态（接口 2.38） */
-export const FOLLOW_STATUS = [
-  { value: 'ongoing', label: '进行中', tagType: 'success' },
-  { value: 'pending', label: '待跟进', tagType: 'warning' },
-  { value: 'completed', label: '已完成', tagType: 'info' }
 ]
 
 /** 询盘状态（2026-09-29 收敛）：任意一方接受报价即生成订单并置 deal；与后端 TradeInquiryService 一致 */
@@ -108,19 +87,6 @@ export const QUOTE_STATUS = [
 export const QUOTER_ROLE = [
   { value: 'seller', label: '卖方报价', tagType: 'primary' },
   { value: 'buyer', label: '买方议价', tagType: 'warning' }
-]
-
-/** 交易作品上架状态（接口 2.25：listingStatus） */
-export const TRADE_WORK_STATUS = [
-  { value: 'listed', label: '已上架', tagType: 'success' },
-  { value: 'offline', label: '已下架', tagType: 'info' }
-]
-
-/** 商务跟进方式（接口 2.38：method） */
-export const FOLLOW_METHOD = [
-  { value: 'phone', label: '电话' },
-  { value: 'email', label: '邮件' },
-  { value: 'meeting', label: '面谈' }
 ]
 
 /** 任务状态（sys_demand，接单制） */
@@ -212,46 +178,6 @@ export const SETTLE_STATUS = [
   { value: 'disputed', label: '争议中', tagType: 'danger' }
 ]
 
-/** 投稿状态（sys_demand_submission）⚠️ 临时，待后端确认 */
-export const SUBMISSION_STATUS = [
-  { value: 'submitted', label: '已投稿', tagType: 'warning' },
-  { value: 'shortlisted', label: '入围', tagType: 'primary' },
-  { value: 'accepted', label: '已选用', tagType: 'success' },
-  { value: 'rejected', label: '未选用', tagType: 'info' }
-]
-
-/** 合作记录来源（sys_offline_cooperation.source；分工 15 线上合作意向 / 16 线下谈判） */
-export const COOPERATION_SOURCE = [
-  { value: 'online', label: '线上合作意向', tagType: 'primary' },
-  { value: 'offline', label: '线下谈判', tagType: 'warning' }
-]
-
-/** 合作记录状态（sys_offline_cooperation.status）⚠️ C 定义，已落字典 C_20260928_007，待产品确认 */
-export const COOPERATION_STATUS = [
-  { value: 'pending', label: '待跟进', tagType: 'warning' },
-  { value: 'ongoing', label: '洽谈中', tagType: 'primary' },
-  { value: 'completed', label: '已达成', tagType: 'success' },
-  { value: 'cancelled', label: '已终止', tagType: 'info' }
-]
-
-/**
- * 作品状态（sys_work.status）——展示用，区别于交易上架状态 TRADE_WORK_STATUS（trade_enabled）。
- * 值来源（禁止编造，逐项标注出处）：
- * - on_shelf / off_shelf：云端库 sys_work 实测存在的两种值（内容侧上/下架）。
- * - approved / rejected / returned：附件5.1 触发器 T01（trg_sys_review_record_au_sync_work）按 review_result
- *   同步 sys_work.status 的设计值；因该触发器/审核回写链路未落地，实际库中暂无这三种值。
- * - draft / pending：队友 SysWork domain 注释提及的创作/待审核态。
- */
-export const WORK_STATUS = [
-  { value: 'draft', label: '草稿', tagType: 'info' },
-  { value: 'pending', label: '待审核', tagType: 'warning' },
-  { value: 'approved', label: '审核通过', tagType: 'success' },
-  { value: 'rejected', label: '审核未通过', tagType: 'danger' },
-  { value: 'returned', label: '退回修改', tagType: 'warning' },
-  { value: 'on_shelf', label: '已上架', tagType: 'success' },
-  { value: 'off_shelf', label: '已下架', tagType: 'info' }
-]
-
 /** 枚举注册表：StatusTag 按 type 名查表 */
 export const ENUM_REGISTRY = {
   order: ORDER_STATUS,
@@ -260,13 +186,7 @@ export const ENUM_REGISTRY = {
   inquiry: INQUIRY_STATUS,
   quote: QUOTE_STATUS,
   quoterRole: QUOTER_ROLE,
-  follow: FOLLOW_STATUS,
-  partnerType: PARTNER_TYPE,
-  partnerStatus: PARTNER_STATUS,
   license: LICENSE_TYPE,
-  tradeWork: TRADE_WORK_STATUS,
-  work: WORK_STATUS,
-  followMethod: FOLLOW_METHOD,
   demand: DEMAND_STATUS,
   demandTaskType: DEMAND_TASK_TYPE,
   demandStage: DEMAND_STAGE_STATUS,
@@ -274,14 +194,11 @@ export const ENUM_REGISTRY = {
   demandExtendStatus: DEMAND_EXTEND_STATUS,
   demandSandboxPurpose: DEMAND_SANDBOX_PURPOSE,
   demandSandboxStatus: DEMAND_SANDBOX_STATUS,
-  settleStatus: SETTLE_STATUS,
-  submission: SUBMISSION_STATUS,
-  cooperationSource: COOPERATION_SOURCE,
-  cooperationStatus: COOPERATION_STATUS
+  settleStatus: SETTLE_STATUS
 }
 
 /** 查枚举项 */
-export function findEnum(type, value) {
+function findEnum(type, value) {
   const list = ENUM_REGISTRY[type] || []
   return list.find((item) => item.value === value)
 }

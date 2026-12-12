@@ -123,12 +123,3 @@ export function adaptDemands(res) {
     taskTypeLabel: d.taskTypeLabel || enumLabel('demandTaskType', normalizeDemandTaskType(d.taskType))
   }))
 }
-
-/** SysDemandSubmission → Demand.vue 投稿明细：submitterName→submitter, createdAt→submittedAt */
-export function adaptDemandSubmissions(res) {
-  return mapRows(res, (s) => ({
-    ...s,
-    submitter: s.submitter ?? s.submitterName,
-    submittedAt: s.submittedAt ?? s.createdAt
-  }))
-}

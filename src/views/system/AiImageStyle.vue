@@ -72,7 +72,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import adminFetch from '@/utils/adminFetch'
+import { adminFetchJson } from '@/utils/adminFetch'
 
 const BASE = '/api/v1/admin/content/ai-style'
 // 画风与补充要求由用户端渲染后追加，模板不再承载这两个占位符（写成整行时留空会吃掉整条提示词）。
@@ -95,30 +95,12 @@ const saving = ref(false)
 const dialogVisible = ref(false)
 const form = reactive({ styleId: null, originName: '', styleName: '', status: '0', sort: 0, remark: '', prompts: {} })
 
-async function request(url, options) {
-  let response
-  let result
-  try {
-    response = await adminFetch(url, options)
-    result = await response.json()
-  } catch (error) {
-    error.outcomeUnknown = true
-    throw error
-  }
-  if (!response.ok || result.code !== 200) {
-    const error = new Error(result.msg || '请求失败')
-    error.outcomeUnknown = response.status >= 500 || Number(result.code) >= 500
-    throw error
-  }
-  return result
-}
-
 async function load() {
   loading.value = true
   try {
     const params = new URLSearchParams()
     if (query.name.trim()) params.set('name', query.name.trim())
-    const result = await request(`${BASE}/list?${params}`)
+    const result = await adminFetchJson(`${BASE}/list?${params}`)
     list.value = result.data || []
   } catch (error) {
     ElMessage.error(error.message || '加载画风列表失败')
@@ -157,7 +139,7 @@ async function openEdit(row) {
   form.remark = row.remark || ''
   dialogVisible.value = true
   try {
-    const result = await request(`${BASE}/${row.styleId}/prompts`)
+    const result = await adminFetchJson(`${BASE}/${row.styleId}/prompts`)
     for (const item of result.data || []) {
       if (item.promptKey in form.prompts) form.prompts[item.promptKey] = item.content || ''
     }
@@ -181,10 +163,10 @@ async function save() {
       prompts: form.prompts
     }
     if (form.styleId) {
-      await request(`${BASE}/${form.styleId}`, { method: 'PUT', body: JSON.stringify(body) })
+      await adminFetchJson(`${BASE}/${form.styleId}`, { method: 'PUT', body: JSON.stringify(body) })
       ElMessage.success('画风已更新')
     } else {
-      await request(BASE, { method: 'POST', body: JSON.stringify(body) })
+      await adminFetchJson(BASE, { method: 'POST', body: JSON.stringify(body) })
       ElMessage.success('画风已添加')
     }
     dialogVisible.value = false
@@ -203,7 +185,7 @@ async function remove(row) {
     return
   }
   try {
-    await request(`${BASE}/${row.styleId}`, { method: 'DELETE' })
+    await adminFetchJson(`${BASE}/${row.styleId}`, { method: 'DELETE' })
     ElMessage.success('画风已删除')
     load()
   } catch (error) {

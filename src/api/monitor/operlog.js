@@ -9,6 +9,3 @@ export function delOperlog(operId) {
 export function cleanOperlog() {
   return request({ url: '/monitor/operlog/clean', method: 'delete' })
 }
-export function exportOperlog(query) {
-  return request({ url: '/monitor/operlog/export', method: 'post', params: query, responseType: 'blob' })
-}

@@ -26,17 +26,6 @@ export const TAG_TYPE = [
   { value: 'plot', label: '情节' }
 ]
 
-/** 标签分组建议（sys_tag.group_name）：各维度下常用的分区块标题 */
-export const TAG_GROUP_SUGGESTIONS = {
-  hot: ['热门标签'],
-  theme: ['男频主题', '女频主题', '通用主题'],
-  role: ['人物身份', '情感关系'],
-  plot: ['逆袭爽感', '穿越重生', '情感关系', '题材设定']
-}
-
-/** 作品类型（sys_work.work_type）：库内实际值 */
-export const WORK_TYPE = [{ value: 'script', label: '剧本' }]
-
 /** 交易类型（sys_work.trade_type）：与字典 trade_license_type 对齐 */
 export const TRADE_TYPE = [
   { value: 'exclusive', label: '独家' },
@@ -54,11 +43,6 @@ export const DRAMA_AUTH_STATUS = [{ value: 'authorized', label: '已授权' }]
 export const DRAMA_SHELF_STATUS = [
   { value: 'on_shelf', label: '已上架' },
   { value: 'off_shelf', label: '已下架' }
-]
-
-/** Banner 展示位置（sys_banner.position） */
-export const BANNER_POSITION = [
-  { value: 'home_top', label: '首页顶部' }
 ]
 
 /** 榜单类型（type 与主指标强绑定） */

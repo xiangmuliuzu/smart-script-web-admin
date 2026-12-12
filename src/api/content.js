@@ -96,34 +96,9 @@ export function listBookstore(query) {
   })
 }
 
-/** 书城作品详情 */
-export function getBookstore(workId) {
-  return adminV1Request({ url: `${ADMIN_PREFIX}/bookstore/${workId}`,
-    method: 'get'
-  })
-}
-
 /** 上架/下架书城作品（单一职责：仅改 status） */
 export function changeBookstoreStatus(data) {
   return adminV1Request({ url: `${ADMIN_PREFIX}/bookstore/changeStatus`,
-    method: 'put',
-    data
-  })
-}
-
-/** 更新书城扩展信息（extJson 由前端构建为 JSON 字符串） */
-export function updateBookstoreExt(data) {
-  return adminV1Request({ url: `${ADMIN_PREFIX}/bookstore/updateExt`,
-    method: 'put',
-    data
-  })
-}
-
-// ---------------- 排行榜管理 ----------------
-
-/** 调整榜单排名（单一职责：仅改 rankNo） */
-export function changeRankNo(data) {
-  return adminV1Request({ url: `${ADMIN_PREFIX}/ranking/changeRankNo`,
     method: 'put',
     data
   })

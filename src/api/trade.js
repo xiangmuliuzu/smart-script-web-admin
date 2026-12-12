@@ -4,11 +4,11 @@ import {
   mockOrders, mockOrderDetail,
   mockInquiries, mockInquiryDetail,
   mockQuotes,
-  mockDemands, mockDemandSubmissions
+  mockDemands
 } from '@/api/trade.mock'
 import {
   adaptOrders, adaptOrderDetail, adaptInquiries, adaptInquiryDetail, adaptQuotes,
-  adaptDemands, adaptDemandSubmissions
+  adaptDemands
 } from '@/api/trade.adapter'
 
 /**
@@ -88,12 +88,6 @@ export function getQuoteList(params) {
 export function getDemandList(params) {
   if (isTradeMock()) return Promise.resolve(mockDemands(params))
   return request({ url: `${PREFIX}/trade/demand/list`, method: 'get', params: withPageNum(params) }).then(adaptDemands)
-}
-
-/** 征集项目投稿作品 GET /trade/demand/{demandId}/submissions */
-export function getDemandSubmissions(demandId) {
-  if (isTradeMock()) return Promise.resolve(mockDemandSubmissions(demandId))
-  return request({ url: `${PREFIX}/trade/demand/${demandId}/submissions`, method: 'get' }).then(adaptDemandSubmissions)
 }
 
 /* ==================== 需求任务（运营侧动作） ==================== */

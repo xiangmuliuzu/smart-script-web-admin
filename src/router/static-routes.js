@@ -32,5 +32,3 @@ export const constantRoutes = [
     meta: { title: '未找到' }
   }
 ]
-
-export default constantRoutes

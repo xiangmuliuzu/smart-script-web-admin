@@ -66,7 +66,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import adminFetch from '@/utils/adminFetch'
+import { adminFetchJson } from '@/utils/adminFetch'
 
 const BASE = '/api/v1/admin/content/video-style'
 const query = reactive({ name: '' })
@@ -76,30 +76,12 @@ const saving = ref(false)
 const dialogVisible = ref(false)
 const form = reactive({ templateId: null, originName: '', templateName: '', summary: '', prompt: '', status: '0', sort: 0, remark: '' })
 
-async function request(url, options) {
-  let response
-  let result
-  try {
-    response = await adminFetch(url, options)
-    result = await response.json()
-  } catch (error) {
-    error.outcomeUnknown = true
-    throw error
-  }
-  if (!response.ok || result.code !== 200) {
-    const error = new Error(result.msg || '请求失败')
-    error.outcomeUnknown = response.status >= 500 || Number(result.code) >= 500
-    throw error
-  }
-  return result
-}
-
 async function load() {
   loading.value = true
   try {
     const params = new URLSearchParams()
     if (query.name.trim()) params.set('name', query.name.trim())
-    const result = await request(`${BASE}/list?${params}`)
+    const result = await adminFetchJson(`${BASE}/list?${params}`)
     list.value = result.data || []
   } catch (error) {
     ElMessage.error(error.message || '加载模板列表失败')
@@ -161,10 +143,10 @@ async function save() {
       remark: form.remark
     }
     if (form.templateId) {
-      await request(`${BASE}/${form.templateId}`, { method: 'PUT', body: JSON.stringify(body) })
+      await adminFetchJson(`${BASE}/${form.templateId}`, { method: 'PUT', body: JSON.stringify(body) })
       ElMessage.success('模板已更新')
     } else {
-      await request(BASE, { method: 'POST', body: JSON.stringify(body) })
+      await adminFetchJson(BASE, { method: 'POST', body: JSON.stringify(body) })
       ElMessage.success('模板已添加')
     }
     dialogVisible.value = false
@@ -183,7 +165,7 @@ async function remove(row) {
     return
   }
   try {
-    await request(`${BASE}/${row.templateId}`, { method: 'DELETE' })
+    await adminFetchJson(`${BASE}/${row.templateId}`, { method: 'DELETE' })
     ElMessage.success('模板已删除')
     load()
   } catch (error) {

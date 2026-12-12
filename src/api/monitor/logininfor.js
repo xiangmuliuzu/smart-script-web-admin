@@ -9,6 +9,3 @@ export function delLogininfor(infoId) {
 export function cleanLogininfor() {
   return request({ url: '/monitor/logininfor/clean', method: 'delete' })
 }
-export function unlockLogininfor(userName) {
-  return request({ url: `/monitor/logininfor/unlock/${userName}`, method: 'get' })
-}

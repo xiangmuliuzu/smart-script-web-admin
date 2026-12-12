@@ -173,5 +173,3 @@ export function adaptRuoYiRoutes(routers) {
 
   return { routes, rejected, sidebar }
 }
-
-export default adaptRuoYiRoutes

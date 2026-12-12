@@ -142,19 +142,3 @@ export function mockDemands(params = {}) {
     return true
   })
 }
-
-// 投稿明细（sys_demand_submission）：待后端确认
-const demandSubmissions = {
-  1: [
-    { submissionId: 11, demandId: 1, workTitle: '《迷雾之城》', submitter: '陈编剧', status: 'submitted', statusLabel: '已投稿', submitMessage: '原创悬疑', reviewRemark: '', reviewedAt: '', submittedAt: '2026-09-05 10:00' },
-    { submissionId: 12, demandId: 1, workTitle: '《暗夜追踪》', submitter: '李作者', status: 'shortlisted', statusLabel: '入围', submitMessage: '已完本', reviewRemark: '题材契合', reviewedAt: '2026-09-09 10:00', submittedAt: '2026-09-04 10:00' }
-  ],
-  2: [
-    { submissionId: 21, demandId: 2, workTitle: '《都市迷途》', submitter: '张编剧', status: 'accepted', statusLabel: '已选用', submitMessage: '都市情感', reviewRemark: '选定', reviewedAt: '2026-09-10 10:00', submittedAt: '2026-09-02 10:00' }
-  ]
-}
-
-export function mockDemandSubmissions(demandId) {
-  const rows = demandSubmissions[Number(demandId)] || []
-  return { rows, total: rows.length }
-}

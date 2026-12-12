@@ -116,7 +116,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import adminFetch from '@/utils/adminFetch'
+import { adminFetchJson } from '@/utils/adminFetch'
 
 const BASE = '/api/v1/admin/content/visual-model'
 const query = reactive({ modelKey: '', displayName: '', status: '', page: 1, pageSize: 10 })
@@ -138,24 +138,6 @@ function providerLabel(provider) {
   return { aliyun: '阿里云百炼', agnes: 'Agnes AI' }[provider] || provider || '-'
 }
 
-async function request(url, options) {
-  let response
-  let result
-  try {
-    response = await adminFetch(url, options)
-    result = await response.json()
-  } catch (error) {
-    error.outcomeUnknown = true
-    throw error
-  }
-  if (!response.ok || result.code !== 200) {
-    const error = new Error(result.msg || '请求失败')
-    error.outcomeUnknown = response.status >= 500 || Number(result.code) >= 500
-    throw error
-  }
-  return result
-}
-
 async function load() {
   loading.value = true
   try {
@@ -163,7 +145,7 @@ async function load() {
     if (query.modelKey.trim()) params.set('modelKey', query.modelKey.trim())
     if (query.displayName.trim()) params.set('displayName', query.displayName.trim())
     if (query.status) params.set('status', query.status)
-    const result = await request(`${BASE}/list?${params}`)
+    const result = await adminFetchJson(`${BASE}/list?${params}`)
     list.value = result.rows || []
     total.value = result.total || 0
   } catch (error) {
@@ -234,10 +216,10 @@ async function save() {
       remark: form.remark
     }
     if (form.modelId) {
-      await request(BASE, { method: 'PUT', body: JSON.stringify({ ...body, modelId: form.modelId }) })
+      await adminFetchJson(BASE, { method: 'PUT', body: JSON.stringify({ ...body, modelId: form.modelId }) })
       ElMessage.success('模型已更新')
     } else {
-      await request(BASE, { method: 'POST', body: JSON.stringify(body) })
+      await adminFetchJson(BASE, { method: 'POST', body: JSON.stringify(body) })
       ElMessage.success('模型已添加')
     }
     dialogVisible.value = false
@@ -251,7 +233,7 @@ async function save() {
 
 async function setDefault(row) {
   try {
-    await request(`${BASE}/${row.modelId}/default`, { method: 'POST' })
+    await adminFetchJson(`${BASE}/${row.modelId}/default`, { method: 'POST' })
     ElMessage.success(`已将「${row.displayName}」设为默认`)
     load()
   } catch (error) {
@@ -262,7 +244,7 @@ async function setDefault(row) {
 async function toggleStatus(row) {
   const next = row.status === '0' ? '1' : '0'
   try {
-    await request(BASE, { method: 'PUT', body: JSON.stringify({ modelId: row.modelId, status: next }) })
+    await adminFetchJson(BASE, { method: 'PUT', body: JSON.stringify({ modelId: row.modelId, status: next }) })
     ElMessage.success(next === '0' ? '已启用' : '已停用')
     load()
   } catch (error) {
@@ -277,7 +259,7 @@ async function remove(row) {
     return
   }
   try {
-    await request(`${BASE}/${row.modelId}`, { method: 'DELETE' })
+    await adminFetchJson(`${BASE}/${row.modelId}`, { method: 'DELETE' })
     ElMessage.success('模型已删除')
     load()
   } catch (error) {

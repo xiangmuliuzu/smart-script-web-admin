@@ -35,9 +35,6 @@ for (const file of walk(root)) {
       failed += 1
     }
   }
-  if (!text.includes('node_modules')) {
-    // 模板/注释中的示例密码不在 src 扫描目标内
-  }
 }
 
 if (failed > 0) {

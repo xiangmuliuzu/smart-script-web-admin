@@ -540,150 +540,20 @@
         <el-button type="primary" @click="syncStatusVisible = false">关闭</el-button>
       </template>
     </el-dialog>
-
-    <!-- 提交到版权中心对话框 -->
-    <el-dialog v-model="submitDialogVisible" title="选择版权中心" width="500px">
-      <el-form :model="submitForm" label-width="100px">
-        <el-form-item label="选择版权中心" required>
-          <el-select
-            v-model="submitForm.configId"
-            placeholder="请选择版权中心"
-            style="width: 100%"
-            :loading="loadingCenters"
-          >
-            <el-option
-              v-for="center in availableCenters"
-              :key="center.configId"
-              :label="center.centerName"
-              :value="center.configId"
-            >
-              <div style="display: flex; justify-content: space-between">
-                <span>{{ center.centerName }}</span>
-                <el-tag size="small" type="success">可用</el-tag>
-              </div>
-            </el-option>
-          </el-select>
-        </el-form-item>
-        <el-alert
-          title="提示"
-          type="info"
-          :closable="false"
-          style="margin-top: 10px"
-        >
-          <template #default>
-            <div style="font-size: 13px">
-              选择版权中心后，申请将被分配到该版权中心的待处理列表，您可以在版权中心配置页进一步提交到第三方API。
-            </div>
-          </template>
-        </el-alert>
-      </el-form>
-      <template #footer>
-        <el-button @click="submitDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="confirmSubmitToCenter">
-          确定提交
-        </el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 批量提交到版权中心对话框 -->
-    <el-dialog v-model="batchSubmitDialogVisible" title="批量提交到版权中心" width="500px">
-      <el-form label-width="100px">
-        <el-form-item label="选择版权中心" required>
-          <el-select
-            v-model="batchSubmitConfigId"
-            placeholder="请选择版权中心"
-            style="width: 100%"
-            :loading="loadingCenters"
-          >
-            <el-option
-              v-for="center in availableCenters"
-              :key="center.configId"
-              :label="center.centerName"
-              :value="center.configId"
-            >
-              <div style="display: flex; justify-content: space-between">
-                <span>{{ center.centerName }}</span>
-                <el-tag size="small" type="success">可用</el-tag>
-              </div>
-            </el-option>
-          </el-select>
-        </el-form-item>
-        <el-alert
-          :title="`即将提交 ${selectedRows.filter(row => row.status === 'approved').length} 条申请`"
-          type="info"
-          :closable="false"
-          style="margin-top: 10px"
-        >
-          <template #default>
-            <div style="font-size: 13px">
-              所有选中的已审核通过申请将被分配到该版权中心的待处理列表
-            </div>
-          </template>
-        </el-alert>
-      </el-form>
-      <template #footer>
-        <el-button @click="batchSubmitDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="batchSubmitting" @click="confirmBatchSubmit">
-          确定提交
-        </el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 新增/编辑对话框 -->
-    
-    <!-- 版权中心配置信息对话框 -->
-    <el-dialog v-model="centerInfoVisible" title="已配置的版权中心" width="700px">
-      <div v-loading="loadingCenters">
-        <el-alert 
-          type="info" 
-          :closable="false" 
-          style="margin-bottom: 16px;"
-        >
-          <template #title>
-            当前系统中已配置的版权登记中心，申请提交时会自动选择可用的版权中心
-          </template>
-        </el-alert>
-        
-        <el-table :data="availableCenters" border>
-          <el-table-column prop="centerCode" label="中心代码" width="120" />
-          <el-table-column prop="centerName" label="中心名称" width="180" />
-          <el-table-column prop="apiUrl" label="API地址" show-overflow-tooltip />
-          <el-table-column prop="priority" label="优先级" width="80" align="center" />
-          <el-table-column label="状态" width="80" align="center">
-            <template #default="{ row }">
-              <el-tag :type="row.status === 'enabled' ? 'success' : 'info'" size="small">
-                {{ row.status === 'enabled' ? '启用' : '停用' }}
-              </el-tag>
-            </template>
-          </el-table-column>
-        </el-table>
-        
-        <el-empty v-if="!loadingCenters && availableCenters.length === 0" description="暂无可用的版权中心配置" />
-      </div>
-      <template #footer>
-        <el-button type="primary" @click="centerInfoVisible = false">关闭</el-button>
-      </template>
-    </el-dialog>
   </PageContainer>
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { 
-  Document, 
-  User, 
-  Reading, 
-  FolderOpened, 
+import {
+  Document,
+  User,
+  Reading,
+  FolderOpened,
   Download,
   Picture,
-  View,
-  ChatLineSquare,
-  Clock,
-  CircleCheck,
-  CircleClose,
-  Warning,
-  QuestionFilled
+  View
 } from '@element-plus/icons-vue'
 import PageContainer from '@/components/PageContainer.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -693,14 +563,8 @@ import MaterialPreviewDialog from '@/components/MaterialPreviewDialog.vue'
 import {
   getCopyrightApplicationList,
   getCopyrightApplicationDetail,
-  syncCopyrightApplication,
-  reviewCopyrightApplication,
-  submitCopyrightApplicationToCenter,
   submitApplicationToThirdParty,
-  batchSubmitCopyrightApplicationToCenter,
-  batchSyncCopyrightStatus,
-  syncCopyrightApplicationStatus,
-  getAvailableCopyrightCenters
+  syncCopyrightApplicationStatus
 } from '@/api/copyright'
 import { resolveMediaUrl } from '@/utils/request'
 
@@ -709,13 +573,11 @@ const applications = ref([])
 const total = ref(0)
 const emptyText = ref('暂无数据')
 const syncingId = ref(null)
-const batchSyncing = ref(false)
 
 // 文件预览
 const previewVisible = ref(false)
 const previewUrl = ref('')
 const previewName = ref('')
-const selectedRows = ref([])
 const syncStatusVisible = ref(false)
 const syncStatusLoading = ref(false)
 const syncStatusData = ref(null)
@@ -731,14 +593,6 @@ const query = reactive({
 const detailVisible = ref(false)
 const detailLoading = ref(false)
 const currentRecord = ref(null)
-
-const reviewDialogVisible = ref(false)
-const reviewSubmitting = ref(false)
-const reviewForm = reactive({
-  applyId: null,
-  action: '', // 'approve' 或 'reject'
-  reason: ''
-})
 
 const loadApplications = async () => {
   loading.value = true
@@ -779,7 +633,6 @@ const handleDetail = async (row) => {
   detailLoading.value = true
   try {
     const res = await getCopyrightApplicationDetail(row.applyId)
-    console.log('详情响应数据:', res)
     // 兼容不同的响应格式
     currentRecord.value = res.data || res || null
     if (!currentRecord.value) {
@@ -899,176 +752,6 @@ const handleRetryThirdParty = async (row) => {
     if (error !== 'cancel') {
       ElMessage.error(error.msg || error.message || '补推失败')
     }
-  }
-}
-
-// 表格选择变化
-const handleSelectionChange = (selection) => {
-  selectedRows.value = selection
-}
-
-// 审核对话框
-const rejectDialogVisible = ref(false)
-const rejectSubmitting = ref(false)
-const rejectForm = reactive({
-  applyId: null,
-  reason: ''
-})
-
-// 打开审核对话框
-const handleReview = (row) => {
-  reviewForm.applyId = row.applyId
-  reviewForm.action = ''
-  reviewForm.reason = ''
-  reviewDialogVisible.value = true
-}
-
-// 确认审核
-const confirmReview = async () => {
-  if (!reviewForm.action) {
-    ElMessage.warning('请选择审核操作')
-    return
-  }
-  
-  if (reviewForm.action === 'reject' && !reviewForm.reason.trim()) {
-    ElMessage.warning('驳回操作必须填写驳回原因')
-    return
-  }
-  
-  reviewSubmitting.value = true
-  try {
-    await reviewCopyrightApplication(reviewForm.applyId, {
-      action: reviewForm.action,
-      rejectReason: reviewForm.reason
-    })
-    const actionText = reviewForm.action === 'approve' ? '审核通过' : '驳回'
-    ElMessage.success(`${actionText}成功`)
-    reviewDialogVisible.value = false
-    loadApplications()
-  } catch (error) {
-    ElMessage.error('操作失败')
-  } finally {
-    reviewSubmitting.value = false
-  }
-}
-
-// 提交到版权中心
-const submitDialogVisible = ref(false)
-const submitForm = reactive({
-  applyId: null,
-  configId: null
-})
-const submitting = ref(false)
-
-const handleSubmitToCenter = async (row) => {
-  // 加载可用的版权中心列表
-  loadingCenters.value = true
-  try {
-    const res = await getAvailableCopyrightCenters()
-    // unwrapRuoYiResponse 已经解包，res 直接就是数组
-    availableCenters.value = Array.isArray(res) ? res : []
-    
-    if (availableCenters.value.length === 0) {
-      ElMessage.warning('暂无可用的版权中心，请先在版权中心配置页启用版权中心')
-      return
-    }
-    
-    // 打开选择对话框
-    submitForm.applyId = row.applyId
-    submitForm.configId = null
-    submitDialogVisible.value = true
-  } catch (error) {
-    ElMessage.error('获取版权中心列表失败')
-  } finally {
-    loadingCenters.value = false
-  }
-}
-
-// 确认提交到版权中心
-const confirmSubmitToCenter = async () => {
-  if (!submitForm.configId) {
-    ElMessage.warning('请选择版权中心')
-    return
-  }
-  
-  submitting.value = true
-  try {
-    await submitCopyrightApplicationToCenter(submitForm.applyId, submitForm.configId)
-    ElMessage.success('提交成功')
-    submitDialogVisible.value = false
-    loadApplications()
-  } catch (error) {
-    console.error('提交失败:', error)
-    const errorMsg = error.response?.data?.msg || error.message || '提交失败'
-    ElMessage.error(errorMsg)
-  } finally {
-    submitting.value = false
-  }
-}
-
-// 批量提交
-const batchSubmitDialogVisible = ref(false)
-const batchSubmitConfigId = ref(null)
-const batchSubmitting = ref(false)
-
-const handleBatchSubmit = async () => {
-  if (selectedRows.value.length === 0) {
-    ElMessage.warning('请选择要提交的申请')
-    return
-  }
-  
-  const approvedRows = selectedRows.value.filter(row => row.status === 'approved')
-  if (approvedRows.length === 0) {
-    ElMessage.warning('请选择状态为"已通过"的申请')
-    return
-  }
-  
-  // 加载可用的版权中心列表
-  loadingCenters.value = true
-  try {
-    const res = await getAvailableCopyrightCenters()
-    // unwrapRuoYiResponse 已经解包，res 直接就是数组
-    availableCenters.value = Array.isArray(res) ? res : []
-    
-    if (availableCenters.value.length === 0) {
-      ElMessage.warning('暂无可用的版权中心，请先在版权中心配置页启用版权中心')
-      return
-    }
-    
-    // 打开批量提交对话框
-    batchSubmitConfigId.value = null
-    batchSubmitDialogVisible.value = true
-  } catch (error) {
-    ElMessage.error('获取版权中心列表失败')
-  } finally {
-    loadingCenters.value = false
-  }
-}
-
-// 确认批量提交
-const confirmBatchSubmit = async () => {
-  if (!batchSubmitConfigId.value) {
-    ElMessage.warning('请选择版权中心')
-    return
-  }
-  
-  const approvedRows = selectedRows.value.filter(row => row.status === 'approved')
-  
-  batchSubmitting.value = true
-  try {
-    // 逐个提交到选中的版权中心
-    for (const row of approvedRows) {
-      await submitCopyrightApplicationToCenter(row.applyId, batchSubmitConfigId.value)
-    }
-    ElMessage.success(`成功提交 ${approvedRows.length} 条申请`)
-    batchSubmitDialogVisible.value = false
-    loadApplications()
-  } catch (error) {
-    console.error('批量提交失败:', error)
-    const errorMsg = error.response?.data?.msg || error.message || '批量提交失败'
-    ElMessage.error(errorMsg)
-  } finally {
-    batchSubmitting.value = false
   }
 }
 
@@ -1209,32 +892,6 @@ const getFileIcon = (url) => {
   return Document
 }
 
-// 获取状态颜色
-const getStatusColor = (status) => {
-  const colorMap = {
-    pending: '#E6A23C',
-    approved: '#409EFF',
-    submitted: '#409EFF',
-    reviewing: '#909399',
-    certificated: '#67C23A',
-    rejected: '#F56C6C'
-  }
-  return colorMap[status] || '#909399'
-}
-
-// 获取状态图标组件
-const getStatusIconComponent = (status) => {
-  const iconMap = {
-    pending: Clock,
-    approved: CircleCheck,
-    submitted: CircleCheck,
-    reviewing: Clock,
-    certificated: CircleCheck,
-    rejected: CircleClose
-  }
-  return iconMap[status] || QuestionFilled
-}
-
 // 作品类型标签
 const workTypeLabel = (type) => {
   const map = {
@@ -1275,60 +932,12 @@ const downloadFile = (url) => {
   window.open(fullUrl, '_blank')
 }
 
-// 预览作品文件
-const previewWorkFile = (url) => {
-  previewFile(url)
-}
-
 // 预览文件（须经 resolveMediaUrl，服务器环境走 /prod-api/profile/...）
 const previewFile = (url, filename = '') => {
   if (!url) return
   previewUrl.value = resolveMediaUrl(url)
   previewName.value = filename || getFileName(url)
   previewVisible.value = true
-}
-
-const handleBatchSync = async () => {
-  if (selectedRows.value.length === 0) {
-    ElMessage.warning('请先选择要同步的申请')
-    return
-  }
-  
-  try {
-    await ElMessageBox.confirm(
-      `确定同步选中的 ${selectedRows.value.length} 个申请的状态吗？`,
-      '批量同步确认',
-      { type: 'warning' }
-    )
-    
-    const applyIds = selectedRows.value.map(row => row.applyId)
-    await batchSyncCopyrightStatus(applyIds)
-    ElMessage.success('批量同步成功')
-    loadApplications()
-  } catch (error) {
-    if (error !== 'cancel') {
-      ElMessage.error('批量同步失败')
-    }
-  }
-}
-
-const centerInfoVisible = ref(false)
-const availableCenters = ref([])
-const loadingCenters = ref(false)
-
-const showCenterInfo = async () => {
-  centerInfoVisible.value = true
-  loadingCenters.value = true
-  
-  try {
-    const res = await getAvailableCopyrightCenters()
-    // unwrapRuoYiResponse 已经解包，res 直接就是数组
-    availableCenters.value = Array.isArray(res) ? res : []
-  } catch (error) {
-    ElMessage.error('获取版权中心信息失败')
-  } finally {
-    loadingCenters.value = false
-  }
 }
 
 loadApplications()
@@ -1435,6 +1044,12 @@ loadApplications()
 }
 
 /* 申请材料 */
+.materials-card .card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .materials-section {
   display: flex;
   flex-direction: column;
@@ -1442,11 +1057,13 @@ loadApplications()
 }
 
 .material-section {
+  margin-bottom: 24px;
   padding-bottom: 20px;
   border-bottom: 1px solid #ebeef5;
 }
 
 .material-section:last-child {
+  margin-bottom: 0;
   border-bottom: none;
   padding-bottom: 0;
 }
@@ -1595,189 +1212,5 @@ loadApplications()
 .file-actions-row {
   display: flex;
   gap: 8px;
-}
-
-/* 文件预览 */
-.preview-container {
-  min-height: 400px;
-}
-
-.preview-image,
-.preview-pdf {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.preview-download {
-  padding: 60px 0;
-}
-
-.work-date-range {
-  flex-wrap: wrap;
-}
-
-.work-size {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: #606266;
-  font-size: 13px;
-}
-
-.work-summary {
-  color: #606266;
-  line-height: 1.6;
-  margin-bottom: 16px;
-  padding: 12px;
-  background: #f5f7fa;
-  border-radius: 4px;
-  font-size: 14px;
-}
-
-.work-details {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #e4e7ed;
-}
-
-.detail-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.detail-item .label {
-  color: #909399;
-  font-size: 12px;
-}
-
-.detail-item .value {
-  color: #303133;
-  font-size: 14px;
-  font-weight: 500;
-}
-
-/* 申请人信息 */
-.user-item {
-  padding: 12px;
-  background: #f5f7fa;
-  border-radius: 6px;
-  text-align: center;
-}
-
-.user-label {
-  color: #909399;
-  font-size: 12px;
-  margin-bottom: 8px;
-}
-
-.user-value {
-  color: #303133;
-  font-size: 15px;
-  font-weight: 500;
-}
-
-/* 申请材料 */
-.materials-card .card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.material-section {
-  margin-bottom: 24px;
-}
-
-.material-section:last-child {
-  margin-bottom: 0;
-}
-
-.material-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: #303133;
-  margin-bottom: 12px;
-  padding-left: 12px;
-  border-left: 3px solid #409eff;
-}
-
-.material-files {
-  display: grid;
-  gap: 12px;
-}
-
-.file-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  background: #f5f7fa;
-  border-radius: 8px;
-  border: 1px solid #e4e7ed;
-  cursor: pointer;
-  transition: all 0.3s;
-}
-
-.file-item:hover {
-  background: #ecf5ff;
-  border-color: #409eff;
-  transform: translateX(4px);
-}
-
-.file-icon {
-  flex-shrink: 0;
-  color: #409eff;
-}
-
-.file-info {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.file-name {
-  color: #303133;
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.file-action {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.file-action .el-link {
-  font-size: 13px;
-}
-
-.file-action .el-divider {
-  margin: 0;
-  height: 14px;
-}
-
-/* 备注信息 */
-.remark-content {
-  color: #606266;
-  line-height: 1.6;
-  padding: 12px;
-  background: #fff9e6;
-  border-left: 4px solid #e6a23c;
-  border-radius: 4px;
-}
-
-/* 文件预览 */
-.preview-image,
-.preview-pdf {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.preview-download {
-  padding: 40px 0;
 }
 </style>

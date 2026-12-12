@@ -51,12 +51,9 @@ const updatedAt = ref('')
 const loading = ref(false)
 
 const loadList = async () => {
-  console.log('loadList called, type:', activeType.value)
   loading.value = true
   try {
-    console.log('calling rankingApi.list...')
     const res = await rankingApi.list({ type: activeType.value, limit: 20 })
-    console.log('res:', res)
     // 后端返回体为 { list, updatedAt }（App 接口 2.7.7 的 data 结构），故取 res.list
     list.value = Array.isArray(res?.list) ? res.list : []
     updatedAt.value = res?.updatedAt || ''

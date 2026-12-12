@@ -140,7 +140,6 @@ const CHANNEL_TABS = [
   { label: '男生', value: 146 },
   { label: '女生', value: 147 }
 ]
-const UNGROUPED = '未分组'
 
 const loading = ref(false)
 const rows = ref([])

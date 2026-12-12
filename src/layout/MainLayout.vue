@@ -133,7 +133,6 @@ const handlePasswordChanged = async () => {
   } catch (error) {
     console.error('退出失败:', error)
   }
-  permissionStore.resetRoutes()
   router.push('/login')
 }
 
@@ -151,7 +150,6 @@ const handleCommand = async (command) => {
         type: 'warning'
       })
       await userStore.logout()
-      permissionStore.resetRoutes()
       ElMessage.success('退出成功')
       router.push('/login')
     } catch (error) {
@@ -352,26 +350,6 @@ const handleCommand = async (command) => {
   font-size: 13px;
   color: #909399;
   font-weight: bold;
-}
-
-/* 菜单角标（红色数字提示） */
-.menu-badge {
-  position: absolute;
-  right: 30px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 10;
-}
-
-.menu-badge :deep(.el-badge__content) {
-  background-color: #f56c6c;
-  border: none;
-  height: 18px;
-  line-height: 18px;
-  padding: 0 6px;
-  font-size: 11px;
-  border-radius: 9px;
-  font-weight: 500;
 }
 
 /* ==================== 底部管理员信息栏 ==================== */

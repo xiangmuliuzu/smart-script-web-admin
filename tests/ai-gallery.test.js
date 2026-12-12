@@ -11,6 +11,10 @@ class FormDataStub {
   get(key) { return this.values.get(key) }
 }
 
+const adminFetchSource = await readFile(new URL('../src/utils/adminFetch.js', import.meta.url), 'utf8')
+const adminFetchCode = adminFetchSource.replace("import { getToken } from '@/utils/auth'", 'const getToken = () => ""')
+const { adminFetchJson: rawAdminFetchJson } = await import(`data:text/javascript;base64,${Buffer.from(adminFetchCode).toString('base64')}`)
+
 async function setup(adminFetch) {
   const source = await readFile(new URL('../src/views/system/AiGallery.vue', import.meta.url), 'utf8')
   const { descriptor, errors } = parse(source)
@@ -19,7 +23,8 @@ async function setup(adminFetch) {
     .replace(/^import[\s\S]*?from ['"][^'"]+['"]\r?$/gm, '')
     .replaceAll('import.meta.env', '{}')
   const context = {
-    reactive, ref, URLSearchParams, FormData: FormDataStub, adminFetch,
+    reactive, ref, URLSearchParams, FormData: FormDataStub,
+    adminFetchJson: (url, options) => rawAdminFetchJson(url, options, adminFetch),
     onMounted() {},
     ElMessage: { error() {}, warning() {}, success() {} },
     ElMessageBox: { confirm: async () => true }

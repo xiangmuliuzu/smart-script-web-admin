@@ -245,5 +245,3 @@ export function resolveMenuIcon(icon) {
   const name = resolveMenuIconName(icon)
   return name ? MENU_ICONS[name] : null
 }
-
-export default resolveMenuIcon

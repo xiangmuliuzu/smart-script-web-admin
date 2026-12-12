@@ -15,12 +15,3 @@ export function updateRole(data) {
 export function delRole(roleId) {
   return request({ url: `/system/role/${roleId}`, method: 'delete' })
 }
-export function changeRoleStatus(roleId, status) {
-  return request({ url: `/system/role/changeStatus`, method: 'put', data: { roleId, status } })
-}
-export function dataScope(roleId) {
-  return request({ url: `/system/role/dataScope`, method: 'put', data: roleId })
-}
-export function allocatedUsers(query) {
-  return request({ url: `/system/role/authUser/allocatedList`, method: 'get', params: query })
-}

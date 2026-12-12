@@ -169,8 +169,9 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import adminFetch from '@/utils/adminFetch'
 
 // 筛选表单
 const filterForm = ref({
@@ -192,9 +193,6 @@ const currentRule = ref({
   status: 'enabled'
 })
 
-// 加载状态
-const loading = ref(false)
-
 // 审核规则列表数据
 const rulesList = ref([])
 const rulePage = ref(1)
@@ -213,9 +211,6 @@ const accuracy = ref({
 })
 
 // 页面加载时获取数据
-import { onMounted } from 'vue'
-import adminFetch from '@/utils/adminFetch'
-
 onMounted(async () => {
   try {
     await loadRules()

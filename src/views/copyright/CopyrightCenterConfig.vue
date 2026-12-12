@@ -323,8 +323,6 @@ import {
   getCopyrightCenterConfigDetail,
   addCopyrightCenterConfig,
   updateCopyrightCenterConfig,
-  deleteCopyrightCenterConfig,
-  exportCopyrightCenterConfig,
   testCopyrightCenterConnection,
   changeCopyrightCenterStatus,
   getCopyrightApplicationList,
@@ -559,21 +557,6 @@ const handleEdit = async (row) => {
   }
 }
 
-const handleDelete = async (row) => {
-  try {
-    await ElMessageBox.confirm(`确定删除配置"${row.centerName}"吗？`, '删除确认', {
-      type: 'warning'
-    })
-    await deleteCopyrightCenterConfig(row.configId)
-    ElMessage.success('删除成功')
-    loadConfigs()
-  } catch (error) {
-    if (error !== 'cancel') {
-      ElMessage.error('删除失败')
-    }
-  }
-}
-
 const handleSubmit = async () => {
   if (!formRef.value) return
   
@@ -625,21 +608,6 @@ const handleDialogClose = () => {
     configJson: '',
     ...defaultFeeForm()
   })
-}
-
-const handleExport = async () => {
-  try {
-    const res = await exportCopyrightCenterConfig(query)
-    const blob = new Blob([res], { type: 'application/vnd.ms-excel' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = `版权中心配置_${new Date().getTime()}.xlsx`
-    link.click()
-    URL.revokeObjectURL(link.href)
-    ElMessage.success('导出成功')
-  } catch (error) {
-    ElMessage.error('导出失败')
-  }
 }
 
 /**

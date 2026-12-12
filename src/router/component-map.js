@@ -109,5 +109,3 @@ export function resolveComponent(component) {
     ? componentMap[component]
     : null
 }
-
-export default componentMap

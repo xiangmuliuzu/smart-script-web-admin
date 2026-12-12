@@ -23,12 +23,12 @@
         <template #default="{ row }">
           <div v-if="row.recordKind === 'group'" class="view-row">
             <div v-for="angle in angles" :key="angle.key" class="view-thumb">
-              <el-image v-if="row.views?.[angle.key]" class="thumbnail" :src="mediaUrl(row.views[angle.key])" :preview-src-list="[mediaUrl(row.views[angle.key])]" preview-teleported fit="cover" />
+              <el-image v-if="row.views?.[angle.key]" class="thumbnail" :src="resolveMediaUrl(row.views[angle.key])" :preview-src-list="[resolveMediaUrl(row.views[angle.key])]" preview-teleported fit="cover" />
               <div v-else class="empty-thumb">暂无</div>
               <span>{{ angle.label }}</span>
             </div>
           </div>
-          <el-image v-else class="thumbnail" :src="mediaUrl(row.imageUrl)" :preview-src-list="[mediaUrl(row.imageUrl)]" preview-teleported fit="cover" />
+          <el-image v-else class="thumbnail" :src="resolveMediaUrl(row.imageUrl)" :preview-src-list="[resolveMediaUrl(row.imageUrl)]" preview-teleported fit="cover" />
         </template>
       </el-table-column>
       <el-table-column prop="name" label="图片名称" min-width="160" show-overflow-tooltip />
@@ -96,7 +96,7 @@
         <div class="gallery-hint">至少上传一张，可分批补传。支持 JPG、PNG、GIF、BMP，每张最大 5 MB。</div>
         <div v-for="angle in angles" :key="angle.key" class="group-view">
           <strong>{{ angle.label }}</strong>
-          <el-image v-if="groupForm.views[angle.key] && !groupForm.removed[angle.key]" class="thumbnail" :src="mediaUrl(groupForm.views[angle.key])" :preview-src-list="[mediaUrl(groupForm.views[angle.key])]" preview-teleported fit="cover" />
+          <el-image v-if="groupForm.views[angle.key] && !groupForm.removed[angle.key]" class="thumbnail" :src="resolveMediaUrl(groupForm.views[angle.key])" :preview-src-list="[resolveMediaUrl(groupForm.views[angle.key])]" preview-teleported fit="cover" />
           <span v-else>暂无图片</span>
           <input type="file" accept="image/jpeg,image/png,image/gif,image/bmp" :disabled="groupForm.unknown[angle.key]" @change="selectGroupFile($event, angle.key)" />
           <span v-if="groupForm.files[angle.key]">{{ groupForm.files[angle.key].name }}</span>
@@ -136,7 +136,8 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import adminFetch from '@/utils/adminFetch'
+import { adminFetchJson } from '@/utils/adminFetch'
+import { resolveMediaUrl } from '@/utils/request'
 
 const BASE = '/api/v1/admin/content/gallery'
 const angles = [{ key: 'front', label: '正面' }, { key: 'side', label: '侧面' }, { key: 'back', label: '背面' }]
@@ -168,29 +169,6 @@ function styleLabel(style) {
   return styles.find(item => item.value === style)?.label || (style ? style : '未分类')
 }
 
-function mediaUrl(url) {
-  if (!url) return ''
-  return url.startsWith('/profile/') ? `${(import.meta.env.VITE_APP_BASE_API || '/dev-api').replace(/\/$/, '')}${url}` : url
-}
-
-async function request(url, options) {
-  let response
-  let result
-  try {
-    response = await adminFetch(url, options)
-    result = await response.json()
-  } catch (error) {
-    error.outcomeUnknown = true
-    throw error
-  }
-  if (!response.ok || result.code !== 200) {
-    const error = new Error(result.msg || '请求失败')
-    error.outcomeUnknown = response.status >= 500 || Number(result.code) >= 500
-    throw error
-  }
-  return result
-}
-
 async function load() {
   loading.value = true
   try {
@@ -198,7 +176,7 @@ async function load() {
     if (query.name.trim()) params.set('name', query.name.trim())
     if (query.type) params.set('type', query.type)
     if (query.style) params.set('style', query.style)
-    const result = await request(`${BASE}/list?${params}`)
+    const result = await adminFetchJson(`${BASE}/list?${params}`)
     list.value = result.rows || []
     selected.value = []
     total.value = result.total || 0
@@ -257,7 +235,7 @@ async function saveGroup() {
   try {
     if (!groupForm.id) {
       try {
-        const result = await request(`${BASE}/groups`, { method: 'POST', body: JSON.stringify({ name, style: groupForm.style }) })
+        const result = await adminFetchJson(`${BASE}/groups`, { method: 'POST', body: JSON.stringify({ name, style: groupForm.style }) })
         if (!result.data?.id) { groupForm.unknownCreate = true; throw new Error('创建结果缺少组 ID，请检查图库') }
         groupForm.id = result.data.id
       } catch (error) {
@@ -265,7 +243,7 @@ async function saveGroup() {
         throw error
       }
     } else {
-      await request(`${BASE}/groups/${groupForm.id}`, { method: 'PUT', body: JSON.stringify({ name, style: groupForm.style }) })
+      await adminFetchJson(`${BASE}/groups/${groupForm.id}`, { method: 'PUT', body: JSON.stringify({ name, style: groupForm.style }) })
     }
     let failed = false
     for (const { key, label } of [...angles.filter(a => groupForm.files[a.key]), ...angles.filter(a => !groupForm.files[a.key] && groupForm.removed[a.key])]) {
@@ -276,12 +254,12 @@ async function saveGroup() {
         if (file) {
           const body = new FormData()
           body.append('file', file)
-          await request(`${BASE}/groups/${groupForm.id}/views/${key}`, { method: 'POST', body })
+          await adminFetchJson(`${BASE}/groups/${groupForm.id}/views/${key}`, { method: 'POST', body })
           groupForm.views[key] = URL.createObjectURL(file)
           groupPreviewUrls.push(groupForm.views[key])
           delete groupForm.files[key]
         } else {
-          await request(`${BASE}/groups/${groupForm.id}/views/${key}`, { method: 'DELETE' })
+          await adminFetchJson(`${BASE}/groups/${groupForm.id}/views/${key}`, { method: 'DELETE' })
           delete groupForm.views[key]
           delete groupForm.removed[key]
         }
@@ -334,7 +312,7 @@ async function saveBatch() {
   if (!batchForm.type && !batchForm.style) return ElMessage.warning('请选择要修改的类型或风格')
   saving.value = true
   try {
-    await request(`${BASE}/batch`, { method: 'PUT', body: JSON.stringify({
+    await adminFetchJson(`${BASE}/batch`, { method: 'PUT', body: JSON.stringify({
       ids: selected.value.map(row => row.id), type: batchForm.type || null, style: batchForm.style || null
     }) })
     batchVisible.value = false
@@ -359,7 +337,7 @@ async function save() {
   saving.value = true
   try {
     if (form.id) {
-      await request(`${BASE}/${form.id}`, { method: 'PUT', body: JSON.stringify({ name, type: form.type, style: form.style || null }) })
+      await adminFetchJson(`${BASE}/${form.id}`, { method: 'PUT', body: JSON.stringify({ name, type: form.type, style: form.style || null }) })
     } else {
       for (const item of pending) {
         const body = new FormData()
@@ -370,7 +348,7 @@ async function save() {
         item.status = 'uploading'
         item.message = ''
         try {
-          await request(`${BASE}/upload`, { method: 'POST', body })
+          await adminFetchJson(`${BASE}/upload`, { method: 'POST', body })
           item.status = 'success'
         } catch (error) {
           item.status = error.outcomeUnknown ? 'unknown' : 'failed'
@@ -399,7 +377,7 @@ async function remove(row) {
     await ElMessageBox.confirm(`确定从图库删除“${row.name}”吗？已引用的图片文件会保留。`, '提示', { type: 'warning' })
   } catch { return }
   try {
-    await request(row.recordKind === 'group' ? `${BASE}/groups/${row.id}` : `${BASE}/${row.id}`, { method: 'DELETE' })
+    await adminFetchJson(row.recordKind === 'group' ? `${BASE}/groups/${row.id}` : `${BASE}/${row.id}`, { method: 'DELETE' })
     if (list.value.length === 1 && query.pageNum > 1) query.pageNum--
     ElMessage.success('删除成功')
     await load()
