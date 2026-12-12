@@ -65,12 +65,12 @@ check('material download avoids same-origin script execution', () => {
   // 材料是用户上传内容，可能是 HTML/SVG。若在页面源内打开（createObjectURL +
   // window.open），脚本会在同源下执行并读取管理后台凭证。
   // 必须走下载路径（download 属性），且不得出现 window.open 打开材料。
-  for (const f of ['src/api/user/realName.js', 'src/api/user/feedback.js']) {
+  for (const f of ['src/api/user/realName.js', 'src/components/MaterialPreview.vue']) {
     const src = readFileSync(join(webRoot, f), 'utf8')
-    if (src.includes('window.open(url')) {
+    if (/window\.open\s*\(/.test(src)) {
       throw new Error(f + ': material must not be opened in-page (same-origin script execution risk)')
     }
-    if (!src.includes('a.download =')) {
+    if (!/\.download\s*=/.test(src)) {
       throw new Error(f + ': material must be delivered as a download')
     }
     if (!src.includes("type: 'application/octet-stream'")) {
