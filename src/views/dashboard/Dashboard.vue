@@ -75,7 +75,7 @@
             <h2>成交趋势</h2>
             <p>已完成订单 · 单位万元</p>
           </div>
-          <el-radio-group v-model="trendPeriod" size="small" @change="fetchTrend">
+          <el-radio-group v-model="trendPeriod" size="small" @change="() => fetchTrend()">
             <el-radio-button value="week">7日</el-radio-button>
             <el-radio-button value="month">30日</el-radio-button>
             <el-radio-button value="year">12月</el-radio-button>
@@ -151,12 +151,17 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import * as echarts from 'echarts'
+import * as echarts from 'echarts/core'
+import { BarChart, LineChart, PieChart } from 'echarts/charts'
+import { GraphicComponent, GridComponent, TooltipComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
 import { ElMessage } from 'element-plus'
 import { Document, Money, Notebook, Sell, User, Wallet } from '@element-plus/icons-vue'
 import adminFetch from '@/utils/adminFetch'
+
+echarts.use([LineChart, PieChart, BarChart, TooltipComponent, GridComponent, GraphicComponent, CanvasRenderer])
 
 defineOptions({ name: 'Dashboard' })
 
@@ -479,13 +484,28 @@ async function fetchOverview() {
   }
 }
 
-async function fetchTrend() {
-  const res = await adminFetch(`${DASHBOARD_PREFIX}/trend?period=${trendPeriod.value}`)
+const trendCache = new Map()
+let trendReqSeq = 0
+let resizeTimer = null
+
+async function fetchTrend(force = false) {
+  const period = trendPeriod.value
+  const seq = ++trendReqSeq
+  if (!force && trendCache.has(period)) {
+    trendRows.value = trendCache.get(period)
+    await nextTick()
+    if (seq === trendReqSeq) renderTrendChart()
+    return
+  }
+  const res = await adminFetch(`${DASHBOARD_PREFIX}/trend?period=${period}`)
   const data = await res.json()
   if (data.code !== 200) throw new Error(data.msg || 'trend failed')
-  trendRows.value = data.rows || []
+  const rows = data.rows || []
+  trendCache.set(period, rows)
+  if (seq !== trendReqSeq) return
+  trendRows.value = rows
   await nextTick()
-  renderTrendChart()
+  if (seq === trendReqSeq) renderTrendChart()
 }
 
 async function fetchRecentReviews() {
@@ -497,13 +517,13 @@ async function fetchRecentReviews() {
 
 async function refreshAll() {
   loading.value = true
+  trendCache.clear()
   try {
-    await Promise.all([fetchOverview(), fetchTrend(), fetchRecentReviews()])
+    await Promise.all([fetchOverview(), fetchTrend(true), fetchRecentReviews()])
     updatedAt.value = new Date().toLocaleString('zh-CN', { hour12: false })
     await nextTick()
     renderStatusChart()
     renderMixChart()
-    renderTrendChart()
   } catch (e) {
     console.error(e)
     ElMessage.error('获取数据总览失败')
@@ -512,10 +532,18 @@ async function refreshAll() {
   }
 }
 
-function handleResize() {
+function resizeCharts() {
   trendChart?.resize()
   statusChart?.resize()
   mixChart?.resize()
+}
+
+function handleResize() {
+  if (resizeTimer) clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(() => {
+    resizeTimer = null
+    resizeCharts()
+  }, 150)
 }
 
 onMounted(() => {
@@ -523,7 +551,15 @@ onMounted(() => {
   window.addEventListener('resize', handleResize)
 })
 
+onActivated(() => {
+  nextTick(resizeCharts)
+})
+
 onBeforeUnmount(() => {
+  if (resizeTimer) {
+    clearTimeout(resizeTimer)
+    resizeTimer = null
+  }
   window.removeEventListener('resize', handleResize)
   trendChart?.dispose()
   statusChart?.dispose()

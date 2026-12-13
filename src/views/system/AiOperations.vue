@@ -4,7 +4,7 @@
       <h2 class="page-title">ai创作skill和模型配置</h2>
     </div>
 
-    <el-tabs v-model="activeTab" type="border-card">
+    <el-tabs v-model="activeTab" type="border-card" @tab-change="handleTabChange">
       <!-- ==================== Tab 1：Skill 配置 ==================== -->
       <el-tab-pane label="Skill 配置" name="skill">
         <div class="tab-head">
@@ -160,7 +160,7 @@
       </el-tab-pane>
 
       <!-- ==================== Tab 2：AI 渠道 / 模型配置 ==================== -->
-      <el-tab-pane label="AI 渠道/模型配置" name="channel">
+      <el-tab-pane label="AI 渠道/模型配置" name="channel" lazy>
         <div class="tab-head">
           <el-button class="black-button" @click="openDefaultModelDialog">默认模型设置</el-button>
           <el-button type="primary" class="black-button" @click="openChannelAdd">新增渠道</el-button>
@@ -312,7 +312,7 @@
       </el-tab-pane>
 
       <!-- ==================== Tab 3：提示词配置（生文提示词 + 生图画风提示词组） ==================== -->
-      <el-tab-pane label="提示词配置" name="prompt">
+      <el-tab-pane label="提示词配置" name="prompt" lazy>
         <el-tabs v-model="promptSubTab" class="sub-tabs">
           <el-tab-pane label="生文提示词" name="text">
         <div class="tab-head">
@@ -466,6 +466,7 @@ const SKILL_BASE = '/api/v1/admin/content/ai-skill'
 const CHANNEL_BASE = '/api/v1/admin/content/ai-channel'
 
 const activeTab = ref('skill')
+const tabLoaded = { skill: false, channel: false, prompt: false }
 
 /* ==================== Skill 配置 ==================== */
 const loading = ref(false)
@@ -504,6 +505,7 @@ async function fetchList() {
     }
     list.value = json.rows || []
     total.value = json.total || 0
+    tabLoaded.skill = true
   } finally {
     loading.value = false
   }
@@ -748,6 +750,7 @@ async function fetchChannelList() {
     }
     channelList.value = json.rows || []
     channelTotal.value = json.total || 0
+    tabLoaded.channel = true
   } finally {
     channelLoading.value = false
   }
@@ -1050,6 +1053,7 @@ async function fetchPromptList() {
     }
     promptList.value = json.rows || []
     promptTotal.value = json.total || 0
+    tabLoaded.prompt = true
   } finally {
     promptLoading.value = false
   }
@@ -1159,10 +1163,14 @@ async function togglePromptStatus(row) {
   fetchPromptList()
 }
 
+function handleTabChange(name) {
+  if (name === 'skill' && !tabLoaded.skill && !loading.value) fetchList()
+  else if (name === 'channel' && !tabLoaded.channel && !channelLoading.value) fetchChannelList()
+  else if (name === 'prompt' && !tabLoaded.prompt && !promptLoading.value) fetchPromptList()
+}
+
 onMounted(() => {
   fetchList()
-  fetchChannelList()
-  fetchPromptList()
 })
 </script>
 

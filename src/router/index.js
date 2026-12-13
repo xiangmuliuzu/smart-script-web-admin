@@ -20,13 +20,20 @@ router.beforeEach(async (to, from, next) => {
     return
   }
   if (!userStore.infoLoaded || !permissionStore.initialized) {
+    let routesTask = null
     try {
-      if (!userStore.infoLoaded) await userStore.fetchUserInfo()
-      if (!permissionStore.initialized) await permissionStore.generateRoutes()
+      const infoTask = !userStore.infoLoaded ? userStore.fetchUserInfo() : null
+      let infoFailed = false
+      if (infoTask) infoTask.catch(() => { infoFailed = true })
+      routesTask = !permissionStore.initialized
+        ? Promise.resolve().then(() => (infoFailed ? null : permissionStore.generateRoutes()))
+        : null
+      await Promise.all([infoTask, routesTask])
       next({ path: to.path, query: to.query, hash: to.hash, replace: true })
     } catch (error) {
       console.error('[router] init failed', error?.message || error)
       userStore.resetSession()
+      routesTask?.then(() => { if (!userStore.infoLoaded) permissionStore.resetRoutes?.() }, () => {})
       next({ path: '/login', query: { redirect: to.fullPath } })
     }
     return

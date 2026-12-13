@@ -47,7 +47,7 @@
           </el-form-item>
           <el-form-item>
             <el-select v-model="allQuery.tagId" placeholder="搜索标签" style="width: 160px" clearable filterable remote
-              :remote-method="loadTagOptions" :loading="tagOptionsLoading" @visible-change="open => open && loadTagOptions()">
+              :remote-method="handleTagSearch" :loading="tagOptionsLoading" @visible-change="open => open && loadTagOptions()">
               <el-option v-for="t in tagOptions" :key="t.tagId" :label="t.tagName" :value="t.tagId" />
             </el-select>
           </el-form-item>
@@ -214,7 +214,7 @@
       </el-tab-pane>
 
       <!-- ============ 分镜管理 ============ -->
-      <el-tab-pane label="分镜管理" name="storyboard">
+      <el-tab-pane label="分镜管理" name="storyboard" lazy>
         <PageHeader title="分镜管理" description="独立管理作品分镜成果；分镜与章节目录同级，支持查看、筛选和状态追踪。人工审核请前往版权审核管理中的审核工作台" />
         <FilterBar @query="handleStoryboardQuery" @reset="handleStoryboardReset">
           <el-form-item><el-input v-model="storyboardQuery.title" placeholder="分镜标题" clearable style="width: 180px" @keyup.enter="handleStoryboardQuery" /></el-form-item>
@@ -252,7 +252,7 @@
 </template>
 
 <script setup>
-import { reactive, ref, computed, onMounted, watch } from 'vue'
+import { reactive, ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import PageContainer from '@/components/PageContainer.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -269,6 +269,7 @@ const activeTab = ref('all')
 const storyboardLoading = ref(false)
 const storyboardList = ref([])
 const storyboardTotal = ref(0)
+let storyboardLoaded = false
 const storyboardQuery = reactive({ pageNum: 1, pageSize: 10, title: '', workTitle: '', authorName: '', status: '' })
 const storyboardDialog = reactive({ visible: false, loading: false, id: null })
 const storyboardDetail = reactive({})
@@ -277,7 +278,7 @@ function storyboardStatusText(status) { return STORYBOARD_STATUS_LABEL[status] |
 function buildStoryboardQuery() { return { ...storyboardQuery, title: storyboardQuery.title || undefined, workTitle: storyboardQuery.workTitle || undefined, authorName: storyboardQuery.authorName || undefined, status: storyboardQuery.status || undefined } }
 async function loadStoryboardList() {
   storyboardLoading.value = true
-  try { const res = await listStoryboard(buildStoryboardQuery()); storyboardList.value = res?.rows || []; storyboardTotal.value = Number(res?.total || 0) }
+  try { const res = await listStoryboard(buildStoryboardQuery()); storyboardList.value = res?.rows || []; storyboardTotal.value = Number(res?.total || 0); storyboardLoaded = true }
   catch { storyboardList.value = []; storyboardTotal.value = 0 }
   finally { storyboardLoading.value = false }
 }
@@ -304,6 +305,9 @@ const allQuery = reactive({ pageNum: 1, pageSize: 10, title: '', authorName: '',
 const tagOptions = ref([])
 const tagOptionsLoading = ref(false)
 let tagOptionsRequest = 0
+let defaultTagOptions = []
+let defaultTagOptionsLoaded = false
+let tagSearchTimer = null
 
 const STATUS_LABEL_MAP = {
   draft: '草稿',
@@ -466,22 +470,58 @@ function onChapterPageChange(pageNum) {
 
 // ============ 切换 Tab ============
 watch(activeTab, (tab) => {
-  if (tab === 'storyboard' && !storyboardLoading.value) loadStoryboardList()
+  if (tab === 'storyboard' && !storyboardLoaded && !storyboardLoading.value) loadStoryboardList()
 })
 
 onMounted(() => {
   loadAllList()
 })
 
+onBeforeUnmount(() => {
+  if (tagSearchTimer) {
+    clearTimeout(tagSearchTimer)
+    tagSearchTimer = null
+  }
+})
+
+function applyTagRows(rows) {
+  const selected = tagOptions.value.find(tag => tag.tagId === allQuery.tagId)
+  tagOptions.value = selected && !rows.some(tag => tag.tagId === selected.tagId) ? [selected, ...rows] : rows
+}
+
+function handleTagSearch(keyword = '') {
+  if (tagSearchTimer) {
+    clearTimeout(tagSearchTimer)
+    tagSearchTimer = null
+  }
+  const trimmed = keyword.trim()
+  if (!trimmed && defaultTagOptionsLoaded) {
+    applyTagRows(defaultTagOptions)
+    return
+  }
+  tagSearchTimer = setTimeout(() => {
+    tagSearchTimer = null
+    loadTagOptions(trimmed)
+  }, 250)
+}
+
 async function loadTagOptions(keyword = '') {
+  const trimmed = keyword.trim()
+  if (!trimmed && defaultTagOptionsLoaded) {
+    applyTagRows(defaultTagOptions)
+    return
+  }
   const run = ++tagOptionsRequest
   tagOptionsLoading.value = true
   try {
-    const res = await listTag({ pageNum: 1, pageSize: 15, tagName: keyword.trim() || undefined })
+    const res = await listTag({ pageNum: 1, pageSize: 15, tagName: trimmed || undefined })
     if (run !== tagOptionsRequest) return
-    const selected = tagOptions.value.find(tag => tag.tagId === allQuery.tagId)
     const rows = res?.rows || []
-    tagOptions.value = selected && !rows.some(tag => tag.tagId === selected.tagId) ? [selected, ...rows] : rows
+    if (!trimmed) {
+      defaultTagOptions = rows
+      defaultTagOptionsLoaded = true
+    }
+    applyTagRows(rows)
   } catch {
     if (run === tagOptionsRequest) tagOptions.value = []
   } finally {

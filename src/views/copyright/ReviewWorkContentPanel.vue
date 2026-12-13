@@ -82,11 +82,7 @@
           <div class="section-label">简介</div>
           <div class="section-body">{{ work.summary || '暂无' }}</div>
         </div>
-        <div v-if="chapters.length === 0" class="content-tip">暂无章节内容</div>
-        <div v-for="ch in chapters" :key="ch.chapterId" class="chapter">
-          <div class="chapter-title">第{{ ch.chapterNo }}章 {{ ch.chapterTitle || '' }}</div>
-          <div class="chapter-body">{{ ch.content || '暂无正文' }}</div>
-        </div>
+        <ReviewChapterList :chapters="chapters" />
       </template>
 
       <!-- 兼容旧接口（无 issues 字段）：完整展示 -->
@@ -97,11 +93,7 @@
           <div class="section-body">{{ work.summary || '暂无' }}</div>
         </div>
         <el-divider content-position="left">章节正文</el-divider>
-        <div v-if="chapters.length === 0" class="content-tip">暂无章节内容</div>
-        <div v-for="ch in chapters" :key="ch.chapterId" class="chapter">
-          <div class="chapter-title">第{{ ch.chapterNo }}章 {{ ch.chapterTitle || '' }}</div>
-          <div class="chapter-body">{{ ch.content || '暂无正文' }}</div>
-        </div>
+        <ReviewChapterList :chapters="chapters" />
       </template>
     </template>
     <div v-else class="content-tip">暂无作品内容</div>
@@ -112,6 +104,7 @@
 import { computed } from 'vue'
 import DOMPurify from 'dompurify'
 import { resolveMediaUrl } from '@/utils/request'
+import ReviewChapterList from './ReviewChapterList.vue'
 
 const props = defineProps({
   content: { type: Object, default: null },
@@ -176,8 +169,14 @@ function escapeHtml(s) {
     .replaceAll("'", '&#39;')
 }
 
+const chapterMap = computed(() => {
+  const map = new Map()
+  for (const ch of chapters.value) map.set(ch.chapterId, ch)
+  return map
+})
+
 function chapterOf(chapterId) {
-  return chapters.value.find((c) => c.chapterId === chapterId) || null
+  return chapterMap.value.get(chapterId) || null
 }
 
 function renderBody(iss) {
@@ -210,7 +209,19 @@ const PURIFY_CONFIG = {
   ALLOWED_ATTR: ['class']
 }
 
+const sanitizedIssueBodies = computed(() => {
+  const map = new Map()
+  if (!Array.isArray(props.issues)) return map
+  for (const iss of props.issues) {
+    map.set(iss, DOMPurify.sanitize(renderBody(iss), PURIFY_CONFIG))
+  }
+  return map
+})
+
 function safeBody(iss) {
+  if (sanitizedIssueBodies.value.has(iss)) {
+    return sanitizedIssueBodies.value.get(iss)
+  }
   return DOMPurify.sanitize(renderBody(iss), PURIFY_CONFIG)
 }
 </script>

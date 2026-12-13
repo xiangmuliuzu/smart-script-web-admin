@@ -27,12 +27,20 @@ const canMessages = computed(() => userStore.hasPermission('user:message:list'))
 const canNotices = computed(() => userStore.hasPermission('system:notice:list'))
 const allowedTabs = computed(() => [canChat.value && 'chat', canMessages.value && 'messages', canNotices.value && 'announcements'].filter(Boolean))
 const activeTab = ref('')
+const visitedTabs = new Set()
 function refreshTab(name) {
+  if (!name) return
+  if (!visitedTabs.has(name)) {
+    visitedTabs.add(name)
+    return
+  }
   const view = name === 'chat' ? chatSessions.value : name === 'messages' ? userMessages.value : null
   if (view) nextTick(() => view.refresh())
 }
 watch([() => route.query.tab, allowedTabs], ([tab, allowed]) => {
-  activeTab.value = allowed.includes(tab) ? tab : allowed[0] || ''
+  const next = allowed.includes(tab) ? tab : allowed[0] || ''
+  activeTab.value = next
+  if (next) visitedTabs.add(next)
 }, { immediate: true })
 function notifyAnnouncementChange() { window.dispatchEvent(new Event('announcements-changed')) }
 </script>

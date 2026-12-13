@@ -3,6 +3,7 @@
     v-if="url"
     :src="resolveMediaUrl(url)"
     fit="cover"
+    lazy
     style="width: 44px; height: 58px; border-radius: 4px; display: block"
     :preview-src-list="[resolveMediaUrl(url)]"
   >

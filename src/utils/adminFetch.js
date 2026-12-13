@@ -1,10 +1,25 @@
 import { getToken } from '@/utils/auth'
 
+const DEFAULT_TIMEOUT_MS = 15000
+
+function mergeTimeoutSignal(callerSignal, timeoutMs = DEFAULT_TIMEOUT_MS) {
+  if (!timeoutMs || timeoutMs <= 0 || typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function') {
+    return callerSignal
+  }
+  const timeoutSignal = AbortSignal.timeout(timeoutMs)
+  if (!callerSignal) return timeoutSignal
+  if (typeof AbortSignal.any === 'function') {
+    return AbortSignal.any([callerSignal, timeoutSignal])
+  }
+  return callerSignal
+}
+
 /**
- * 管理端带认证的 fetch：自动附加 Admin-Token（若依 Bearer 认证）。
+ * 管理端带认证的 fetch：自动附加 Admin-Token（若依 Bearer 认证）与默认超时。
  * 原生 fetch 不带 token 会被后端认证拒绝，导致页面无数据。
  */
 export default function adminFetch(url, options = {}) {
+  const { timeout, signal: callerSignal, ...rest } = options
   const headers = { ...(options.headers || {}) }
   const hasBody = options.body != null
   const isForm = typeof FormData !== 'undefined' && options.body instanceof FormData
@@ -15,7 +30,8 @@ export default function adminFetch(url, options = {}) {
   if (token) {
     headers['Authorization'] = `Bearer ${token}`
   }
-  return fetch(url, { ...options, headers })
+  const signal = mergeTimeoutSignal(callerSignal, timeout)
+  return fetch(url, { ...rest, headers, ...(signal ? { signal } : {}) })
 }
 
 export async function adminFetchJson(url, options, fetcher = adminFetch) {

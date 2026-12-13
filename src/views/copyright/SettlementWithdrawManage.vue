@@ -40,14 +40,22 @@ const allowedTabs = computed(() => [
 ].filter(Boolean))
 
 const activeTab = ref('')
+const visitedTabs = new Set()
 
 function refreshTab(name) {
+  if (!name) return
+  if (!visitedTabs.has(name)) {
+    visitedTabs.add(name)
+    return
+  }
   const view = name === 'settlement' ? settlementPanel.value : name === 'withdraw' ? withdrawPanel.value : null
   if (view) nextTick(() => view.refresh?.())
 }
 
 watch([() => route.query.tab, allowedTabs], ([tab, allowed]) => {
   const requested = tab === 'withdraw' ? 'withdraw' : 'settlement'
-  activeTab.value = allowed.includes(requested) ? requested : (allowed[0] || '')
+  const next = allowed.includes(requested) ? requested : (allowed[0] || '')
+  activeTab.value = next
+  if (next) visitedTabs.add(next)
 }, { immediate: true })
 </script>

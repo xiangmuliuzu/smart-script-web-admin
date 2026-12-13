@@ -91,6 +91,7 @@
                       :preview-src-list="[resolveMediaUrl(row.current.materialUrl)]"
                       preview-teleported
                       fit="cover"
+                      lazy
                       class="mini-banner"
                     />
                     <div v-else class="mini-banner mini-banner--missing">
@@ -135,6 +136,7 @@
                   v-if="row.current && row.current.workCover"
                   :src="resolveMediaUrl(row.current.workCover)"
                   fit="cover"
+                  lazy
                   class="work-thumb"
                 />
                 <div v-else class="work-thumb work-thumb--text">{{ coverLetter(row) }}</div>
@@ -322,6 +324,7 @@
                 v-if="row.workCover"
                 :src="resolveMediaUrl(row.workCover)"
                 fit="cover"
+                lazy
                 class="work-thumb"
               />
               <div v-else class="work-thumb work-thumb--text">{{ (row.workTitle || '—').charAt(0) }}</div>
@@ -348,6 +351,7 @@
                 :preview-src-list="[resolveMediaUrl(row.materialUrl)]"
                 preview-teleported
                 fit="cover"
+                lazy
                 class="mini-banner"
               />
               <span v-else class="sub">未提交</span>
@@ -487,8 +491,9 @@
     <el-dialog v-model="grantDialog.visible" title="免费上推荐" width="520px">
       <el-form :model="grantForm" label-width="90px">
         <el-form-item label="作品" required>
-          <el-select v-model="grantForm.workId" filterable remote :remote-method="searchGrantWorks"
-            :loading="grantWorksLoading" placeholder="输入作品名称搜索" style="width: 100%">
+          <el-select v-model="grantForm.workId" filterable remote :remote-method="handleGrantWorkSearch"
+            :loading="grantWorksLoading" placeholder="输入作品名称搜索" style="width: 100%"
+            @visible-change="open => open && searchGrantWorks()">
             <el-option v-for="w in grantWorks" :key="w.workId" :label="w.title" :value="w.workId" />
           </el-select>
         </el-form-item>
@@ -613,7 +618,7 @@
 </template>
 
 <script setup>
-import { reactive, ref, computed, onMounted } from 'vue'
+import { reactive, ref, computed, onBeforeUnmount, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import PageContainer from '@/components/PageContainer.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -952,7 +957,7 @@ async function handleToggleExclusive(app, exclusive) {
   try {
     await updatePromotionExclusive(app.applyId, exclusive)
     ElMessage.success(exclusive === 1 ? '已锁定' : '已解锁')
-    await refreshAfterAppMutation()
+    await refreshAfterAppMutation(app.slotType || activeSlotType.value)
   } catch {
     // 错误信息已由 request 拦截器统一提示
   }
@@ -1012,9 +1017,15 @@ function selectAppChip(value) {
   handleAppQuery()
 }
 
-async function refreshAfterAppMutation() {
-  await loadAllSlots()
-  if (appLoaded) await loadApplications()
+async function refreshAfterAppMutation(slotType) {
+  const tasks = []
+  if (slotType && SLOT_TYPES.some((t) => t.type === slotType)) {
+    tasks.push(loadSlot(slotType))
+  } else {
+    tasks.push(loadAllSlots())
+  }
+  if (appLoaded) tasks.push(loadApplications())
+  await Promise.all(tasks)
 }
 
 async function handleApprove(row) {
@@ -1030,7 +1041,7 @@ async function handleApprove(row) {
   try {
     await auditPromotionApplication(row.applyId, { approved: true })
     ElMessage.success('审核通过')
-    await refreshAfterAppMutation()
+    await refreshAfterAppMutation(row.slotType)
   } catch {
     // 错误信息已由 request 拦截器统一提示
   }
@@ -1052,7 +1063,7 @@ async function handleReject(row) {
   try {
     await auditPromotionApplication(row.applyId, { approved: false, rejectReason: reason })
     ElMessage.success('已驳回')
-    await refreshAfterAppMutation()
+    await refreshAfterAppMutation(row.slotType)
   } catch {
     // 错误信息已由 request 拦截器统一提示
   }
@@ -1071,7 +1082,7 @@ async function handleOffline(app) {
   try {
     await offlinePromotionApplication(app.applyId)
     ElMessage.success('已下架')
-    await refreshAfterAppMutation()
+    await refreshAfterAppMutation(app.slotType || activeSlotType.value)
   } catch {
     // 错误信息已由 request 拦截器统一提示
   }
@@ -1172,16 +1183,48 @@ function applyBatch() {
 const grantWorks = ref([])
 const grantWorksLoading = ref(false)
 let grantWorkRequest = 0
+let defaultGrantWorks = []
+let defaultGrantWorksLoaded = false
+let grantWorkTimer = null
+
+function applyGrantWorkRows(rows) {
+  const selected = grantWorks.value.find(work => work.workId === grantForm.workId)
+  grantWorks.value = selected && !rows.some(work => work.workId === selected.workId) ? [selected, ...rows] : rows
+}
+
+function handleGrantWorkSearch(keyword = '') {
+  if (grantWorkTimer) {
+    clearTimeout(grantWorkTimer)
+    grantWorkTimer = null
+  }
+  const trimmed = keyword.trim()
+  if (!trimmed && defaultGrantWorksLoaded) {
+    applyGrantWorkRows(defaultGrantWorks)
+    return
+  }
+  grantWorkTimer = setTimeout(() => {
+    grantWorkTimer = null
+    searchGrantWorks(trimmed)
+  }, 250)
+}
 
 async function searchGrantWorks(keyword = '') {
+  const trimmed = keyword.trim()
+  if (!trimmed && defaultGrantWorksLoaded) {
+    applyGrantWorkRows(defaultGrantWorks)
+    return
+  }
   const run = ++grantWorkRequest
   grantWorksLoading.value = true
   try {
-    const res = await listWork({ pageNum: 1, pageSize: 15, status: 'on_shelf', title: keyword.trim() || undefined })
+    const res = await listWork({ pageNum: 1, pageSize: 15, status: 'on_shelf', title: trimmed || undefined })
     if (run !== grantWorkRequest) return
-    const selected = grantWorks.value.find(work => work.workId === grantForm.workId)
     const rows = res?.rows || []
-    grantWorks.value = selected && !rows.some(work => work.workId === selected.workId) ? [selected, ...rows] : rows
+    if (!trimmed) {
+      defaultGrantWorks = rows
+      defaultGrantWorksLoaded = true
+    }
+    applyGrantWorkRows(rows)
   } catch {
     if (run === grantWorkRequest) ElMessage.error('作品加载失败，请重试')
   } finally {
@@ -1247,7 +1290,7 @@ async function submitGrant() {
     })
     ElMessage.success('免费上推荐成功')
     grantDialog.visible = false
-    await refreshAfterAppMutation()
+    await refreshAfterAppMutation(grantForm.slotType)
   } catch {
     // 错误信息已由 request 拦截器统一提示
   } finally {
@@ -1315,6 +1358,13 @@ async function handleGrantMaterialUpload(options) {
 onMounted(async () => {
   await loadAllSlots()
   initPriceRows()
+})
+
+onBeforeUnmount(() => {
+  if (grantWorkTimer) {
+    clearTimeout(grantWorkTimer)
+    grantWorkTimer = null
+  }
 })
 </script>
 

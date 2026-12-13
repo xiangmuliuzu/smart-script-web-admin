@@ -80,7 +80,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onActivated, onDeactivated, onMounted, onBeforeUnmount } from 'vue'
 import { useUserStore } from '@/stores/user'
 import { avatarUrl } from '@/utils/avatarUrl'
 import { useRouter } from 'vue-router'
@@ -187,26 +187,53 @@ defineExpose({ refresh: loadList })
 // 与 ChatDetail.vue 同口径：长连接可用时轮询退居兜底并拉长到 60s，断开时恢复 5s 原频率。
 const POLL_ACTIVE_MS = 5000
 const POLL_IDLE_MS = 60000
-let timer = null, offRealtime = []
+let timer = null, offRealtime = [], active = true
+function stopPollInterval() {
+  if (timer) {
+    clearInterval(timer)
+    timer = null
+  }
+}
 function applyPollInterval() {
-  if (timer) clearInterval(timer)
+  stopPollInterval()
+  if (!active || document.hidden) return
   timer = setInterval(poll, isRealtimeConnected() ? POLL_IDLE_MS : POLL_ACTIVE_MS)
+}
+function handleVisibilityChange() {
+  if (document.hidden) {
+    stopPollInterval()
+  } else if (active) {
+    applyPollInterval()
+    poll()
+  }
 }
 
 onMounted(() => {
+  active = true
   loadList()
   applyPollInterval()
-  document.addEventListener('visibilitychange', poll)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
   offRealtime = [
     onRealtime('connected', applyPollInterval),
     onRealtime('disconnected', applyPollInterval)
   ]
 })
+onActivated(() => {
+  if (active) return
+  active = true
+  applyPollInterval()
+  poll()
+})
+onDeactivated(() => {
+  active = false
+  stopPollInterval()
+})
 onBeforeUnmount(() => {
+  active = false
   generation++
-  clearInterval(timer)
+  stopPollInterval()
   offRealtime.forEach(off => off())
-  document.removeEventListener('visibilitychange', poll)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
 })
 </script>
 

@@ -6,7 +6,7 @@ import { remoteMediaFallback } from './vite.media-fallback'
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const target = env.VITE_API_TARGET || 'http://localhost:8080'
+  const target = env.VITE_API_TARGET || 'http://127.0.0.1:8080'
   // 认证/系统 API 统一前缀，避免把 SPA 路由 /login 代理到后端
   const apiPrefix = env.VITE_APP_BASE_API || '/dev-api'
 
@@ -17,10 +17,27 @@ export default defineConfig(({ mode }) => {
       // 本机 uploadPath 缺的媒体从远端存储回源（仅 dev server 生效）
       remoteMediaFallback({
         apiPrefix,
+        apiTarget: target,
         remoteBase: env.VITE_REMOTE_MEDIA_BASE,
         localDir: env.VITE_LOCAL_PROFILE_DIR
       })
     ],
+    optimizeDeps: {
+      include: ['vue', 'vue-router', 'pinia', 'axios', 'element-plus', '@element-plus/icons-vue']
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return
+            if (id.includes('echarts') || id.includes('zrender')) return 'vendor-echarts'
+            if (id.includes('element-plus')) return 'vendor-element'
+            if (id.includes('dompurify')) return 'vendor-dompurify'
+            if (id.includes('vue-router') || id.includes('pinia') || id.includes('/vue/') || id.includes('@vue/')) return 'vendor-vue'
+          }
+        }
+      }
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src')
@@ -28,6 +45,9 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 3000,
+      warmup: {
+        clientFiles: ['./src/main.js', './src/App.vue', './src/layout/MainLayout.vue']
+      },
       proxy: {
         // 若依原生接口（captcha/login/getInfo/getRouters/logout/system/monitor/common）
         [apiPrefix]: {

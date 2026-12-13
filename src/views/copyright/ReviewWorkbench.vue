@@ -251,10 +251,12 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import ReviewWorkContentPanel from './ReviewWorkContentPanel.vue'
 import { listStoryboard, reviewStoryboard } from '@/api/content'
+import adminFetch from '@/utils/adminFetch'
+import { reviewListTargetType } from '@/utils/reviewQuery'
 
 // 筛选表单
 const filterForm = ref({
@@ -318,16 +320,9 @@ const logPage = ref(1)
 const logTotal = ref(0)
 let logRequest = 0
 
-// 页面加载时获取数据
-import { onMounted } from 'vue'
-import adminFetch from '@/utils/adminFetch'
-import { reviewListTargetType } from '@/utils/reviewQuery'
-
-onMounted(async () => {
-  loadWorks()
-  loadLogs()
+// 加载审核统计
+const loadStatistics = async () => {
   try {
-    // 获取审核统计
     const statsRes = await adminFetch('/api/v1/admin/review/statistics')
     const statsData = await statsRes.json()
     if (statsData.code === 200) {
@@ -338,10 +333,18 @@ onMounted(async () => {
         rejected: statsData.rejected
       }
     }
-
   } catch (e) {
     console.error('获取数据失败:', e)
   }
+}
+
+onMounted(() => {
+  Promise.all([loadWorks(), loadLogs(), loadStatistics()])
+})
+
+onBeforeUnmount(() => {
+  contentAbortController?.abort()
+  contentAbortController = null
 })
 
 // 获取AI评分样式
@@ -458,30 +461,64 @@ const disabledEndDate = (date) => {
   return t > todayZeroMs()
 }
 
-// 处理审核
-// 加载审核作品完整内容（简介/设定/章节正文）
+// 加载审核作品完整内容（简介/设定/章节正文）：短时缓存 + AbortController 防并发错位
+const CONTENT_CACHE_TTL_MS = 60000
+const CONTENT_CACHE_MAX = 20
+const reviewContentCache = new Map()
+let contentAbortController = null
+let reviewContentSeq = 0
+let detailContentSeq = 0
+
 const loadReviewContent = async (reviewId) => {
+  const key = String(reviewId)
+  const cached = reviewContentCache.get(key)
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.data
+  }
+  contentAbortController?.abort()
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+  contentAbortController = controller
   try {
-    const res = await adminFetch(`/api/v1/admin/review/content/${reviewId}`)
+    const res = await adminFetch(
+      `/api/v1/admin/review/content/${reviewId}`,
+      controller ? { signal: controller.signal } : undefined
+    )
     const data = await res.json()
-    if (data.code === 200) return data.data
+    if (data.code === 200) {
+      if (reviewContentCache.size >= CONTENT_CACHE_MAX) {
+        const oldestKey = reviewContentCache.keys().next().value
+        if (oldestKey !== undefined) reviewContentCache.delete(oldestKey)
+      }
+      reviewContentCache.set(key, { data: data.data, expiresAt: Date.now() + CONTENT_CACHE_TTL_MS })
+      return data.data
+    }
   } catch (e) {
-    console.error('加载作品内容失败:', e)
+    if (e?.name !== 'AbortError') {
+      console.error('加载作品内容失败:', e)
+    }
+  } finally {
+    if (contentAbortController === controller) {
+      contentAbortController = null
+    }
   }
   return null
 }
 
 const handleReview = async (row) => {
+  const seq = ++reviewContentSeq
   currentReview.value = row
   reviewForm.value.action = 'approve'
   reviewForm.value.remark = ''
   reviewContent.value = null
   reviewDialogVisible.value = true
   reviewContentLoading.value = true
-  reviewContent.value = reviewTarget.value === 'storyboard'
+  const loaded = reviewTarget.value === 'storyboard'
     ? storyboardReviewContent(row)
     : await loadReviewContent(row.reviewId)
-  reviewContentLoading.value = false
+  if (seq === reviewContentSeq) {
+    reviewContent.value = loaded
+    reviewContentLoading.value = false
+  }
 }
 
 // 提交审核结果
@@ -498,7 +535,7 @@ const handleSubmitReview = async () => {
       })
       ElMessage.success(reviewForm.value.action === 'approve' ? '分镜审核通过' : '分镜已驳回')
       reviewDialogVisible.value = false
-      await loadWorks()
+      await Promise.all([loadWorks(), loadStatistics()])
       return
     }
     const res = await adminFetch('/api/v1/admin/review/operate', {
@@ -513,11 +550,11 @@ const handleSubmitReview = async () => {
     })
     const data = await res.json()
     if (data.code === 200) {
+      reviewContentCache.delete(String(currentReview.value.reviewId))
       ElMessage.success('审核提交成功')
       reviewDialogVisible.value = false
-      // 刷新列表和日志
-      await loadWorks()
-      await loadLogs()
+      // 并行刷新列表、日志和统计
+      await Promise.all([loadWorks(), loadLogs(), loadStatistics()])
     } else {
       ElMessage.error(data.msg || '审核提交失败')
     }
@@ -549,14 +586,18 @@ function storyboardReviewContent(row) {
 
 // 处理详情
 const handleDetail = async (row) => {
+  const seq = ++detailContentSeq
   currentDetail.value = row
   detailContent.value = null
   detailDialogVisible.value = true
   detailContentLoading.value = true
-  detailContent.value = reviewTarget.value === 'storyboard'
+  const loaded = reviewTarget.value === 'storyboard'
     ? storyboardReviewContent(row)
     : await loadReviewContent(row.reviewId)
-  detailContentLoading.value = false
+  if (seq === detailContentSeq) {
+    detailContent.value = loaded
+    detailContentLoading.value = false
+  }
 }
 
 // 导出审核报告
@@ -597,6 +638,7 @@ const handleExportLogs = async () => {
 const loadWorks = async () => {
   const run = ++workRequest
   const query = workQuery
+  loading.value = true
   try {
     if (reviewTarget.value === 'storyboard') {
       const result = await listStoryboard({ pageNum: workPage.value, pageSize, status: query.status || undefined })
@@ -621,6 +663,8 @@ const loadWorks = async () => {
     }
   } catch (e) {
     console.error('获取列表失败:', e)
+  } finally {
+    if (run === workRequest) loading.value = false
   }
 }
 

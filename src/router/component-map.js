@@ -1,48 +1,48 @@
-import MainLayout from '@/layout/MainLayout.vue'
-import Dashboard from '@/views/dashboard/Dashboard.vue'
-import ModuleScaffold from '@/views/common/ModuleScaffold.vue'
-import ReviewWorkbench from '@/views/copyright/ReviewWorkbench.vue'
-import AiReviewRules from '@/views/copyright/AiReviewRules.vue'
-import CopyrightAssets from '@/views/copyright/CopyrightAssets.vue'
-import CopyrightSealReview from '@/views/copyright/SealReview.vue'
-import WithdrawReview from '@/views/copyright/WithdrawReview.vue'
-import ContractManage from '@/views/copyright/ContractManage.vue'
-import SettlementManage from '@/views/copyright/SettlementManage.vue'
-import SettlementWithdrawManage from '@/views/copyright/SettlementWithdrawManage.vue'
-import IncomeManage from '@/views/copyright/IncomeManage.vue'
-import CopyrightCertManage from '@/views/copyright/CopyrightCertManage.vue'
-import CopyrightApplicationManage from '@/views/copyright/CopyrightApplicationManage.vue'
-import CopyrightCenterConfig from '@/views/copyright/CopyrightCenterConfig.vue'
-import ContentTag from '@/views/content/tag/index.vue'
-import ContentWork from '@/views/content/work/index.vue'
-import ContentBookstore from '@/views/content/bookstore/index.vue'
-import ContentRanking from '@/views/content/ranking/index.vue'
-import ContentPromotion from '@/views/content/promotion/index.vue'
-import ExternalDramaChannel from '@/views/content/external-drama/channel/index.vue'
-import ExternalDramaContent from '@/views/content/external-drama/drama/index.vue'
-import AuthOrders from '@/views/trade/AuthOrders.vue'
-import Inquiry from '@/views/trade/Inquiry.vue'
-import Demand from '@/views/trade/Demand.vue'
-import DemandDetail from '@/views/trade/DemandDetail.vue'
-import AdConfig from '@/views/operation/AdConfig.vue'
-import UserManageProduct from '@/views/user/UserManage.vue'
-import UserRealName from '@/views/user/realname/index.vue'
-import MessagesAnnouncements from '@/views/support/MessagesAnnouncements.vue'
-import ReceivedAnnouncements from '@/views/support/ReceivedAnnouncements.vue'
-import UserFeedback from '@/views/user/feedback/index.vue'
-import AiOperations from '@/views/system/AiOperations.vue'
-import SystemUser from '@/views/system/user/index.vue'
-import SystemRole from '@/views/system/role/index.vue'
-import SystemMenu from '@/views/system/menu/index.vue'
-import SystemDept from '@/views/system/dept/index.vue'
-import SystemPost from '@/views/system/post/index.vue'
-import SystemDict from '@/views/system/dict/index.vue'
-import SystemConfig from '@/views/system/config/index.vue'
-import WelfarePoints from '@/views/welfare/WelfarePoints.vue'
-import MonitorOperlog from '@/views/monitor/operlog/index.vue'
-import MonitorLogininfor from '@/views/monitor/logininfor/index.vue'
-import ChatSessions from '@/views/chat/ChatSessions.vue'
-import ChatDetail from '@/views/chat/ChatDetail.vue'
+const MainLayout = () => import('@/layout/MainLayout.vue')
+const Dashboard = () => import('@/views/dashboard/Dashboard.vue')
+const ModuleScaffold = () => import('@/views/common/ModuleScaffold.vue')
+const ReviewWorkbench = () => import('@/views/copyright/ReviewWorkbench.vue')
+const AiReviewRules = () => import('@/views/copyright/AiReviewRules.vue')
+const CopyrightAssets = () => import('@/views/copyright/CopyrightAssets.vue')
+const CopyrightSealReview = () => import('@/views/copyright/SealReview.vue')
+const WithdrawReview = () => import('@/views/copyright/WithdrawReview.vue')
+const ContractManage = () => import('@/views/copyright/ContractManage.vue')
+const SettlementManage = () => import('@/views/copyright/SettlementManage.vue')
+const SettlementWithdrawManage = () => import('@/views/copyright/SettlementWithdrawManage.vue')
+const IncomeManage = () => import('@/views/copyright/IncomeManage.vue')
+const CopyrightCertManage = () => import('@/views/copyright/CopyrightCertManage.vue')
+const CopyrightApplicationManage = () => import('@/views/copyright/CopyrightApplicationManage.vue')
+const CopyrightCenterConfig = () => import('@/views/copyright/CopyrightCenterConfig.vue')
+const ContentTag = () => import('@/views/content/tag/index.vue')
+const ContentWork = () => import('@/views/content/work/index.vue')
+const ContentBookstore = () => import('@/views/content/bookstore/index.vue')
+const ContentRanking = () => import('@/views/content/ranking/index.vue')
+const ContentPromotion = () => import('@/views/content/promotion/index.vue')
+const ExternalDramaChannel = () => import('@/views/content/external-drama/channel/index.vue')
+const ExternalDramaContent = () => import('@/views/content/external-drama/drama/index.vue')
+const AuthOrders = () => import('@/views/trade/AuthOrders.vue')
+const Inquiry = () => import('@/views/trade/Inquiry.vue')
+const Demand = () => import('@/views/trade/Demand.vue')
+const DemandDetail = () => import('@/views/trade/DemandDetail.vue')
+const AdConfig = () => import('@/views/operation/AdConfig.vue')
+const UserManageProduct = () => import('@/views/user/UserManage.vue')
+const UserRealName = () => import('@/views/user/realname/index.vue')
+const MessagesAnnouncements = () => import('@/views/support/MessagesAnnouncements.vue')
+const ReceivedAnnouncements = () => import('@/views/support/ReceivedAnnouncements.vue')
+const UserFeedback = () => import('@/views/user/feedback/index.vue')
+const AiOperations = () => import('@/views/system/AiOperations.vue')
+const SystemUser = () => import('@/views/system/user/index.vue')
+const SystemRole = () => import('@/views/system/role/index.vue')
+const SystemMenu = () => import('@/views/system/menu/index.vue')
+const SystemDept = () => import('@/views/system/dept/index.vue')
+const SystemPost = () => import('@/views/system/post/index.vue')
+const SystemDict = () => import('@/views/system/dict/index.vue')
+const SystemConfig = () => import('@/views/system/config/index.vue')
+const WelfarePoints = () => import('@/views/welfare/WelfarePoints.vue')
+const MonitorOperlog = () => import('@/views/monitor/operlog/index.vue')
+const MonitorLogininfor = () => import('@/views/monitor/logininfor/index.vue')
+const ChatSessions = () => import('@/views/chat/ChatSessions.vue')
+const ChatDetail = () => import('@/views/chat/ChatDetail.vue')
 
 /**
  * 服务端 component 标识 → 本地组件显式白名单。

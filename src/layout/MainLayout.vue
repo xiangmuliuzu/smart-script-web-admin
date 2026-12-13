@@ -73,7 +73,20 @@
 
         <!-- 内容区域 -->
         <el-main class="main-content">
-          <router-view />
+          <router-view v-slot="{ Component, route: currentRoute }">
+            <KeepAlive :max="8" :exclude="NO_CACHE_COMPONENTS">
+              <component
+                :is="Component"
+                v-if="shouldCacheRoute(currentRoute)"
+                :key="currentRoute.path"
+              />
+            </KeepAlive>
+            <component
+              :is="Component"
+              v-if="!shouldCacheRoute(currentRoute)"
+              :key="currentRoute.fullPath"
+            />
+          </router-view>
         </el-main>
       </el-container>
     </el-container>
@@ -97,6 +110,13 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const permissionStore = usePermissionStore()
+
+// 带查询参数定位单条记录的详情页与声明 noCache 的页面不进 KeepAlive，避免切换目标记录时状态冻结
+const NO_CACHE_COMPONENTS = ['ChatDetail', 'DemandDetail']
+const NO_CACHE_PATHS = new Set(['/appuser/chat-detail', '/trade/demand-detail'])
+function shouldCacheRoute(currentRoute) {
+  return !currentRoute.meta?.noCache && !NO_CACHE_PATHS.has(currentRoute.path)
+}
 
 // 站内实时通知长连接：布局存活期间共享一条连接，各视图只订阅事件。
 onMounted(() => connectRealtime())

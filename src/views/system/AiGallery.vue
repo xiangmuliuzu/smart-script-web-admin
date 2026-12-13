@@ -23,12 +23,12 @@
         <template #default="{ row }">
           <div v-if="row.recordKind === 'group'" class="view-row">
             <div v-for="angle in angles" :key="angle.key" class="view-thumb">
-              <el-image v-if="row.views?.[angle.key]" class="thumbnail" :src="resolveMediaUrl(row.views[angle.key])" :preview-src-list="[resolveMediaUrl(row.views[angle.key])]" preview-teleported fit="cover" />
+              <el-image v-if="row.views?.[angle.key]" class="thumbnail" :src="resolveMediaUrl(row.views[angle.key])" :preview-src-list="[resolveMediaUrl(row.views[angle.key])]" preview-teleported fit="cover" lazy />
               <div v-else class="empty-thumb">暂无</div>
               <span>{{ angle.label }}</span>
             </div>
           </div>
-          <el-image v-else class="thumbnail" :src="resolveMediaUrl(row.imageUrl)" :preview-src-list="[resolveMediaUrl(row.imageUrl)]" preview-teleported fit="cover" />
+          <el-image v-else class="thumbnail" :src="resolveMediaUrl(row.imageUrl)" :preview-src-list="[resolveMediaUrl(row.imageUrl)]" preview-teleported fit="cover" lazy />
         </template>
       </el-table-column>
       <el-table-column prop="name" label="图片名称" min-width="160" show-overflow-tooltip />
@@ -143,9 +143,13 @@ const BASE = '/api/v1/admin/content/gallery'
 const angles = [{ key: 'front', label: '正面' }, { key: 'side', label: '侧面' }, { key: 'back', label: '背面' }]
 const groupVisible = ref(false)
 const groupPreviewUrls = []
+let groupDirty = false
 function closeGroup() {
   groupPreviewUrls.splice(0).forEach(url => URL.revokeObjectURL(url))
-  load()
+  if (groupDirty) {
+    groupDirty = false
+    load()
+  }
 }
 const groupForm = reactive({ id: null, name: '', style: '', views: {}, files: {}, removed: {}, unknown: {}, unknownCreate: false })
 const styles = [
@@ -204,6 +208,7 @@ function openEdit(row) {
 }
 
 function openGroup(row) {
+  groupDirty = false
   Object.assign(groupForm, { id: row?.id || null, name: row?.name || '', style: row?.style || '', views: { ...(row?.views || {}) }, files: {}, removed: {}, unknown: {}, unknownCreate: false })
   groupVisible.value = true
 }
@@ -236,14 +241,16 @@ async function saveGroup() {
     if (!groupForm.id) {
       try {
         const result = await adminFetchJson(`${BASE}/groups`, { method: 'POST', body: JSON.stringify({ name, style: groupForm.style }) })
-        if (!result.data?.id) { groupForm.unknownCreate = true; throw new Error('创建结果缺少组 ID，请检查图库') }
+        if (!result.data?.id) { groupForm.unknownCreate = true; groupDirty = true; throw new Error('创建结果缺少组 ID，请检查图库') }
         groupForm.id = result.data.id
+        groupDirty = true
       } catch (error) {
-        if (error.outcomeUnknown) groupForm.unknownCreate = true
+        if (error.outcomeUnknown) { groupForm.unknownCreate = true; groupDirty = true }
         throw error
       }
     } else {
       await adminFetchJson(`${BASE}/groups/${groupForm.id}`, { method: 'PUT', body: JSON.stringify({ name, style: groupForm.style }) })
+      groupDirty = true
     }
     let failed = false
     for (const { key, label } of [...angles.filter(a => groupForm.files[a.key]), ...angles.filter(a => !groupForm.files[a.key] && groupForm.removed[a.key])]) {
@@ -258,24 +265,28 @@ async function saveGroup() {
           groupForm.views[key] = URL.createObjectURL(file)
           groupPreviewUrls.push(groupForm.views[key])
           delete groupForm.files[key]
+          groupDirty = true
         } else {
           await adminFetchJson(`${BASE}/groups/${groupForm.id}/views/${key}`, { method: 'DELETE' })
           delete groupForm.views[key]
           delete groupForm.removed[key]
+          groupDirty = true
         }
       } catch (error) {
         failed = true
-        if (error.outcomeUnknown) groupForm.unknown[key] = true
+        if (error.outcomeUnknown) { groupForm.unknown[key] = true; groupDirty = true }
         ElMessage.error(`${label}操作${error.outcomeUnknown ? '结果不确定，请关闭后检查图库' : '失败：' + (error.message || '请求失败')}`)
       }
     }
     if (!failed) {
+      groupDirty = false
       groupVisible.value = false
       ElMessage.success('保存成功')
     } else {
       ElMessage.warning('部分视图未完成，成功项已保存；可重试失败项')
     }
     await load()
+    if (!Object.values(groupForm.unknown).some(Boolean)) groupDirty = false
     const updated = list.value.find(row => row.recordKind === 'group' && row.id === groupForm.id)
     if (updated) groupForm.views = { ...updated.views }
   } catch (error) {
@@ -339,7 +350,9 @@ async function save() {
     if (form.id) {
       await adminFetchJson(`${BASE}/${form.id}`, { method: 'PUT', body: JSON.stringify({ name, type: form.type, style: form.style || null }) })
     } else {
-      for (const item of pending) {
+      const UPLOAD_CONCURRENCY = 3
+      let cursor = 0
+      const uploadOne = async (item) => {
         const body = new FormData()
         body.append('file', item.file)
         body.append('name', item.name.trim())
@@ -355,6 +368,13 @@ async function save() {
           item.message = error.message || '上传失败'
         }
       }
+      const workers = Math.min(UPLOAD_CONCURRENCY, pending.length)
+      await Promise.all(Array.from({ length: workers }, async () => {
+        while (cursor < pending.length) {
+          const item = pending[cursor++]
+          await uploadOne(item)
+        }
+      }))
       if (form.files.every(item => item.status === 'success')) {
         dialogVisible.value = false
         ElMessage.success(`成功上传 ${form.files.length} 张图片`)

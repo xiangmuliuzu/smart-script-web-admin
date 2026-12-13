@@ -213,8 +213,7 @@ const accuracy = ref({
 // 页面加载时获取数据
 onMounted(async () => {
   try {
-    await loadRules()
-    await loadAccuracy()
+    await Promise.all([loadRules(), loadAccuracy()])
   } catch (e) {
     console.error('获取AI审核规则失败:', e)
   }

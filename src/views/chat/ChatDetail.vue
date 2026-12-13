@@ -217,6 +217,12 @@ async function tryRecall(m) {
   }
 }
 
+function isNearBottom() {
+  const wrap = scrollRef.value?.wrapRef
+  if (!wrap) return true
+  return wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight < 60
+}
+
 async function scrollToBottom() {
   await nextTick()
   const wrap = scrollRef.value?.wrapRef
@@ -228,10 +234,18 @@ async function loadSession() {
   session.value = detail || {}
 }
 
-async function loadMessages() {
+async function loadMessages({ forceScroll = false } = {}) {
+  const prevLastId = displayedMessageId()
+  const prevLen = messages.value.length
+  const nearBottom = forceScroll || isNearBottom()
   const data = await listMessages(sessionId)
-  messages.value = Array.isArray(data?.list) ? data.list : []
-  await scrollToBottom()
+  const nextList = Array.isArray(data?.list) ? data.list : []
+  const nextLastId = nextList.reduce((max, message) => Math.max(max, Number(message.messageId) || 0), 0)
+  const hasNew = nextLastId > prevLastId || nextList.length > prevLen
+  messages.value = nextList
+  if (forceScroll || (nearBottom && hasNew)) {
+    await scrollToBottom()
+  }
 }
 
 async function loadAll() {
@@ -241,7 +255,7 @@ async function loadAll() {
   }
   loading.value = true
   try {
-    await Promise.all([loadSession(), loadMessages()])
+    await Promise.all([loadSession(), loadMessages({ forceScroll: true })])
     await nextTick()
     if (disposed || document.hidden) return
     session.value = await openSession(sessionId, displayedMessageId())
@@ -273,13 +287,43 @@ async function handleSend() {
     ElMessage.warning('会话已结束，无法发送消息')
     return
   }
+  const quoted = quoting.value
+  const tempId = -Date.now()
+  const optimistic = {
+    messageId: tempId,
+    senderId: userStore.userId,
+    senderName: userStore.username || '我',
+    senderAvatar: userStore.user?.avatar || '',
+    content,
+    msgType: 'TEXT',
+    createdAt: new Date().toISOString(),
+    ...(quoted ? {
+      quoteMessageId: quoted.messageId,
+      quoteSender: isMine(quoted) ? '我' : (quoted.senderName || '对方'),
+      quoteText: quoted.content,
+      quoteRecalled: false
+    } : {})
+  }
+  messages.value.push(optimistic)
+  draft.value = ''
+  quoting.value = null
   sending.value = true
+  await scrollToBottom()
   try {
-    await sendMessage(sessionId, { content, msgType: 'TEXT', ...(quoting.value ? { quoteMessageId: quoting.value.messageId } : {}) })
-    draft.value = ''
-    quoting.value = null
-    await Promise.all([loadSession(), loadMessages()])
+    const created = await sendMessage(sessionId, { content, msgType: 'TEXT', ...(quoted ? { quoteMessageId: quoted.messageId } : {}) })
+    const idx = messages.value.findIndex(m => m.messageId === tempId)
+    if (created && created.messageId) {
+      const merged = { ...optimistic, ...created }
+      if (idx >= 0) messages.value.splice(idx, 1, merged)
+      else if (!messages.value.some(m => m.messageId === created.messageId)) messages.value.push(merged)
+      await scrollToBottom()
+    } else {
+      await loadMessages({ forceScroll: true })
+    }
   } catch {
+    messages.value = messages.value.filter(m => m.messageId !== tempId)
+    draft.value = content
+    quoting.value = quoted
     // 请求封装统一提示服务端错误
   } finally {
     sending.value = false
@@ -333,16 +377,31 @@ async function poll() {
   } catch { /* 后续刷新重试，不改变处理人。 */ }
   finally { refreshing = false }
 }
+function stopPollInterval() {
+  if (timer) {
+    clearInterval(timer)
+    timer = null
+  }
+}
 function applyPollInterval() {
-  if (timer) clearInterval(timer)
+  stopPollInterval()
+  if (disposed || document.hidden) return
   timer = setInterval(poll, isRealtimeConnected() ? POLL_IDLE_MS : POLL_ACTIVE_MS)
+}
+function handleVisibilityChange() {
+  if (document.hidden) {
+    stopPollInterval()
+  } else {
+    applyPollInterval()
+    poll()
+  }
 }
 
 onMounted(async () => {
   await loadAll()
   if (disposed) return
   applyPollInterval()
-  document.addEventListener('visibilitychange', poll)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
   offRealtime = [
     onRealtime('chat', frame => { if (String(frame?.sessionId) === String(sessionId)) poll() }),
     // 断线重连期间可能对端发了消息，立刻补拉一次
@@ -354,9 +413,9 @@ onMounted(async () => {
 
 onUnmounted(() => {
   disposed = true
-  if (timer) clearInterval(timer)
+  stopPollInterval()
   offRealtime.forEach(off => off())
-  document.removeEventListener('visibilitychange', poll)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
 })
 </script>
 
