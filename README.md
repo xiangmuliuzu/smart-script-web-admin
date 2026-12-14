@@ -1,6 +1,6 @@
 # 智能剧本创作平台 PC 运维管理端
 
-Vue 3 + Vite 应用，仅供运维管理员使用。认证使用若依原生接口，业务菜单来自后端 /getRouters。PC 用户端和企业端分别位于独立仓库，旧用户端主体页面不迁移。历史阶段文档仅用于追溯。
+Vue 3 + Vite 应用，仅供运维管理员使用。认证使用若依原生接口，业务菜单来自后端 /getRouters。创作与采购分别由创作者端、企业端承载。
 
 ## 安装与运行
 
@@ -13,16 +13,20 @@ npm run dev
 
 开发服务器默认使用 `http://localhost:3000`。联调时设置 `VITE_API_TARGET` 指向后端；后端数据库初始化及启动见 [后端 README](../smart-script-backend/README.md)。
 
-登录页的「忘记密码？」支持管理员用绑定的手机号自助重置，走 `POST /api/v1/pc-auth/admin/sms/send` 与 `POST /api/v1/pc-auth/admin/password/reset`；接口匿名可达，只接受 `user_type='00'` 的启用账号，未绑定手机号也返回统一提示以避免枚举。开发环境短信固定码为 `123456`，接口细节见 [PC 账号找回契约](../smart-script-backend/docs/contracts/2026-10-18-pc-account-recovery.md)。
+管理员忘记密码时通过绑定手机号重置，短信配置和接口见[后端联调说明](../smart-script-backend/docs/contracts/README.md)。普通用户登录走各自门户。
 
-三端按服务器目录部署：管理员端 `/`（http://192.168.100.3:1100/）、用户端 `/user/`、企业端 `/enterprise/`。本管理端 Vite 基础路径固定为 `/`，Router 使用 `import.meta.env.BASE_URL`；生产构建的 `dist` 内容部署到站点根目录。服务器须优先处理两个子应用及站点级 API，再将管理端 SPA 路由回退到根目录的 `index.html`。子应用的 `dist` 分别部署到各自目录，不能共用根目录的 SPA 回退。
+管理端 `dist/` 部署在 `/`。网关应优先处理 `/user/`、`/enterprise/`、`/prod-api/`、`/api/v1/`、`/profile/` 和 `/ws`，其余管理端路由回退到 `/index.html`。
 
-环境变量从 `.env.development` 读取，完整字段说明见 `.env.example`：
+## 请求路径
 
-| 变量 | 默认值 | 说明 |
+`src/utils/request.js` 区分两类请求，配置模板见 [.env.example](.env.example)。
+
+| 请求 | 开发环境 | 生产环境 |
 | --- | --- | --- |
-| `VITE_APP_BASE_API` | `/dev-api` | 若依认证与系统 API 的统一前缀。**不得为空**——空值会把 `/login` 等 SPA 路由误代理到后端 |
-| `VITE_API_TARGET` | `http://localhost:8080` | Vite 代理目标（本机 RuoYi 后端） |
+| 若依原生接口 | `VITE_APP_ADMIN_BASE_API`，回退到 `VITE_APP_BASE_API` | 默认 `/prod-api/getInfo` 等，网关去掉 `/prod-api` |
+| 平台业务接口 | `VITE_APP_PC_BASE_API`，回退到 `VITE_APP_BASE_API` | 直接请求 `/api/v1/admin/`、`/api/v1/pc-auth/` 等，网关保留完整路径 |
+
+Vite 按 `VITE_APP_BASE_API` 注册代理，默认 `/dev-api`，目标 `VITE_API_TARGET` 默认 `http://localhost:8080`。开发时保持两个请求前缀与代理一致。媒体回源使用 `VITE_REMOTE_MEDIA_BASE` 和 `VITE_LOCAL_PROFILE_DIR`。
 
 ## 校验与构建
 
@@ -46,13 +50,13 @@ npm run gate
 | 路径 | 内容 |
 | --- | --- |
 | `src/api/` | 接口封装，按域分文件（`adminChat` 沟通、`copyright` 版权、`trade` 交易等），系统类接口在 `system/`、`monitor/`、`user/` 子目录 |
-| `src/views/` | 页面，按模块分目录：`system` 若依管理端、`chat` 沟通、`copyright` 版权、`trade` 交易、`content` 内容、`risk` 风控、`statistics` 统计等 |
+| `src/views/` | 页面，按模块分目录：`system` 若依管理端、`chat` 沟通、`copyright` 版权、`trade` 交易、`content` 内容、`operation` 运营、`welfare` 福利等 |
 | `src/router/` | 路由、动态菜单适配与组件映射 |
 | `src/utils/` | `request`、若依返回体解包、菜单图标等公共工具 |
 | `src/components/` | 跨页面复用组件 |
 | `scripts/` | 自研静态检查脚本（不是标准 eslint） |
 | `tests/` | `node --test` 单元测试 |
-| `docs/` | 阶段交付文档，如 `docs/a4/` |
+| `src/views/copyright/` | 版权管理，参见[个人收益查询](../smart-script-backend/docs/contracts/2026-11-02-admin-personal-income.md) |
 
 ## 分支与提交规范
 
